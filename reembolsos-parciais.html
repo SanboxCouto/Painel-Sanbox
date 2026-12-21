@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+aa<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -286,17 +286,42 @@ async function api(payload) {
   return j;
 }
 
-async function carregar() {
+/* ---------------- cache local (abre a página na hora com os últimos dados) ---------------- */
+const CACHE_LOCAL = 'sanbox_reemb_dados';
+const horaDe = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+function salvarLocal(atualizadoEm) {
+  try { localStorage.setItem(CACHE_LOCAL, JSON.stringify({ data: st.dados, atualizadoEm: atualizadoEm || st.atualizadoEm })); } catch (e) {}
+}
+function lerLocal() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_LOCAL) || 'null');
+    if (c && Array.isArray(c.data)) { st.dados = c.data; st.atualizadoEm = c.atualizadoEm; return true; }
+  } catch (e) {}
+  return false;
+}
+
+/* force = true ignora o cache do Apps Script (botão Atualizar) */
+async function carregar(force) {
   if (!chave()) { abrirModal('#modalChave'); return; }
   $('#btnAtualizar').disabled = true;
-  if (!st.dados.length) $('#tabela').innerHTML = '<div class="carregando"><div class="spin"></div>Carregando dados da planilha...</div>';
+  const temDados = st.dados.length > 0;
+  if (!temDados) $('#tabela').innerHTML = '<div class="carregando"><div class="spin"></div>Carregando dados da planilha...</div>';
+  $('#atualizado').textContent = temDados ? '⟳ Atualizando...' : '';
   try {
-    const j = await api({ action: 'getData' });
+    const j = await api({ action: 'getData', force: !!force });
     st.dados = j.data || [];
-    $('#atualizado').textContent = 'Atualizado às ' + new Date(j.atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    st.atualizadoEm = j.atualizadoEm;
+    salvarLocal();
+    $('#atualizado').textContent = 'Atualizado às ' + horaDe(j.atualizadoEm);
     render();
   } catch (e) {
-    $('#tabela').innerHTML = `<div class="vazio">⚠️ ${esc(e.message)}</div>`;
+    if (temDados) {
+      $('#atualizado').textContent = st.atualizadoEm ? 'Dados de ' + horaDe(st.atualizadoEm) + ' (sem conexão)' : '';
+      toast('Não foi possível atualizar: ' + e.message, true);
+    } else {
+      $('#tabela').innerHTML = `<div class="vazio">⚠️ ${esc(e.message)}</div>`;
+    }
     if (/chave/i.test(e.message)) abrirModal('#modalChave');
   } finally {
     $('#btnAtualizar').disabled = false;
@@ -441,7 +466,7 @@ function abrirModal(sel) { $(sel).classList.add('aberto'); const f = $(sel).quer
 function fecharModal(sel) { $(sel).classList.remove('aberto'); }
 
 function abrirVerificacao(i) {
-  const r = st.dados[i]; st.atual = i;
+  const r = st.dados[i]; st.atual = r; // guarda o próprio pedido (a lista pode ser recarregada em segundo plano)
   $('#mvPedido').textContent = r.pedido;
   $('#mvInfo').textContent = [r.marketplace, r.cliente, r.problema, r.valorReal && ('Valor real: ' + r.valorReal)].filter(Boolean).join(' · ');
   $('#mvObs').value = r.obs || '';
@@ -460,13 +485,19 @@ function atualizarSugestao() {
 }
 
 async function confirmarVerificacao() {
-  const r = st.dados[st.atual];
+  const r = st.atual;
+  if (!r) return;
   const obs = $('#mvObs').value.trim(), conc = $('#mvConc').value.trim(), tag = $('#mvTag').value.trim();
   if (!obs && !conc) { toast('Preencha a Observação ou a Conciliação.', true); return; }
   const btn = $('#mvConfirmar'); btn.disabled = true; btn.textContent = 'Salvando...';
   try {
     const j = await api({ action: 'verify', sheet: r.sheet, row: r.row, pedido: r.pedido, obs, conciliacao: conc, tag });
-    Object.assign(r, { obs: j.obs, conciliacao: j.conciliacao, tag: j.tag, row: j.row, status: 'verificado' });
+    const novo = { obs: j.obs, conciliacao: j.conciliacao, tag: j.tag, row: j.row, status: 'verificado' };
+    Object.assign(r, novo);
+    // se a lista foi recarregada enquanto o modal estava aberto, atualiza o item da lista nova também
+    const naLista = st.dados.find(x => x !== r && x.sheet === r.sheet && norm(x.pedido) === norm(r.pedido));
+    if (naLista) Object.assign(naLista, novo);
+    salvarLocal();
     fecharModal('#modalVer');
     render();
     toast(`Pedido ${r.pedido} verificado (${j.tag}) e enviado para Verificados.`);
@@ -505,7 +536,7 @@ $('#fProblema').addEventListener('change', e => { st.fProblema = e.target.value;
 $('#fPct').addEventListener('change', e => { st.fPct = e.target.value; render(); });
 $('#fTag').addEventListener('change', e => { st.fTag = e.target.value; render(); });
 $('#limpar').addEventListener('click', () => { st.busca = st.fProblema = st.fPct = st.fTag = ''; $('#busca').value = ''; render(); });
-$('#btnAtualizar').addEventListener('click', carregar);
+$('#btnAtualizar').addEventListener('click', () => carregar(true)); // lê a planilha de novo, sem cache
 $('#btnChave').addEventListener('click', () => { $('#inChave').value = chave(); abrirModal('#modalChave'); });
 $('#salvarChave').addEventListener('click', () => {
   localStorage.setItem('sanbox_api_key', $('#inChave').value.trim());
@@ -516,7 +547,13 @@ $('#mvObs').addEventListener('input', atualizarSugestao);
 $('#mvTag').addEventListener('input', atualizarSugestao);
 $('#mvConfirmar').addEventListener('click', confirmarVerificacao);
 
-render();
+// Abre na hora com os últimos dados salvos neste navegador e atualiza em segundo plano.
+if (lerLocal()) {
+  render();
+  if (st.atualizadoEm) $('#atualizado').textContent = 'Dados de ' + horaDe(st.atualizadoEm);
+} else {
+  render(); // desenha as abas enquanto carrega
+}
 carregar();
 </script>
 </body>
