@@ -7,67 +7,66 @@
 <link rel="icon" href="assets/logo-sanbox.png">
 <style>
   :root{
-    --bg1:#050b1f; --bg2:#0b1d4a; --azul:#1e6bff; --ciano:#22d3ee; --laranja:#ff8a1f;
-    --card:rgba(255,255,255,.07); --borda:rgba(255,255,255,.14); --texto:#eef3ff; --sub:#a9b6d6;
+    --laranja:#f28c0f; --laranja2:#f7a21b; --laranja-claro:#fff3e3; --preto:#141414;
+    --bg:#fbf8f4; --card:#ffffff; --borda:#eee4d8; --texto:#1b1b1b; --sub:#6b6b6b;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{
-    min-height:100vh;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--texto);
-    background:radial-gradient(1200px 700px at 10% -10%,#163a8a 0%,transparent 60%),
-               radial-gradient(900px 600px at 110% 110%,#0e6b8f 0%,transparent 55%),
-               linear-gradient(160deg,var(--bg1),var(--bg2));
-    overflow-x:hidden;
+    min-height:100vh;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--texto);background:var(--bg);overflow-x:hidden;
   }
-  /* fundo animado */
-  .blob{position:fixed;border-radius:50%;filter:blur(80px);opacity:.35;z-index:0;animation:flutua 18s ease-in-out infinite}
-  .b1{width:420px;height:420px;background:var(--azul);top:-120px;left:-80px}
-  .b2{width:360px;height:360px;background:var(--ciano);bottom:-120px;right:-60px;animation-delay:-6s}
-  .b3{width:260px;height:260px;background:var(--laranja);top:45%;left:60%;opacity:.18;animation-delay:-12s}
-  @keyframes flutua{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,-30px) scale(1.08)}}
-  .grade{position:fixed;inset:0;z-index:0;opacity:.07;
-    background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);
-    background-size:48px 48px;mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 75%)}
-  /* marca d'água da logo */
-  .marca{position:fixed;right:-80px;bottom:-60px;width:520px;opacity:.05;z-index:0;pointer-events:none}
+  /* fundo decorativo */
+  .faixa{position:fixed;inset:0 0 auto 0;height:340px;z-index:0;
+    background:radial-gradient(700px 260px at 15% 0%,rgba(247,162,27,.28),transparent 70%),
+               radial-gradient(600px 260px at 90% 10%,rgba(242,140,15,.18),transparent 70%)}
+  .quadro{position:fixed;border-radius:28px;border:14px solid var(--laranja);opacity:.07;z-index:0;pointer-events:none;
+    animation:flutua 20s ease-in-out infinite}
+  .q1{width:260px;height:260px;right:-60px;top:120px;transform:rotate(12deg)}
+  .q2{width:160px;height:160px;left:-40px;bottom:60px;transform:rotate(-10deg);animation-delay:-8s}
+  @keyframes flutua{0%,100%{translate:0 0}50%{translate:0 -24px}}
+  .grade{position:fixed;inset:0;z-index:0;opacity:.35;
+    background-image:radial-gradient(#e7dccd 1px,transparent 1px);background-size:22px 22px;
+    mask-image:linear-gradient(#000,transparent 60%)}
 
   main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:48px 24px 64px}
-  header{text-align:center;margin-bottom:48px}
-  .logo{height:96px;max-width:320px;object-fit:contain;filter:drop-shadow(0 8px 24px rgba(0,0,0,.45))}
-  .logo-txt{display:none;font-size:44px;font-weight:800;letter-spacing:6px;
-    background:linear-gradient(90deg,#fff,var(--ciano));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .empresa{margin-top:8px;color:var(--sub);font-size:14px;letter-spacing:3px;text-transform:uppercase}
-  h1{margin-top:22px;font-size:clamp(28px,4vw,44px);font-weight:800;line-height:1.15}
-  h1 span{background:linear-gradient(90deg,var(--ciano),var(--azul));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .linha{width:90px;height:4px;border-radius:4px;margin:18px auto 0;background:linear-gradient(90deg,var(--laranja),var(--ciano))}
+  header{text-align:center;margin-bottom:40px}
+  .logo{height:120px;max-width:300px;object-fit:contain;filter:drop-shadow(0 10px 22px rgba(242,140,15,.25))}
+  .logo-txt{display:none;font-size:52px;font-weight:800;letter-spacing:1px}
+  .logo-txt b{color:var(--laranja)}
+  .empresa{margin-top:10px;color:var(--sub);font-size:13px;letter-spacing:3px;text-transform:uppercase}
+  h1{margin-top:20px;font-size:clamp(28px,4vw,42px);font-weight:800;line-height:1.15;color:var(--preto)}
+  h1 span{color:var(--laranja)}
+  .linha{width:90px;height:4px;border-radius:4px;margin:18px auto 0;background:linear-gradient(90deg,var(--laranja),var(--laranja2))}
 
-  .categoria{margin-top:36px}
-  .categoria h2{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;color:#fff;margin-bottom:16px;
+  .categoria{margin-top:34px}
+  .categoria h2{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800;color:var(--preto);margin-bottom:16px;
     text-transform:uppercase;letter-spacing:2px}
-  .categoria h2 .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:18px;
-    background:linear-gradient(135deg,var(--azul),var(--ciano))}
-  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+  .categoria h2 .ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:18px;
+    background:linear-gradient(135deg,var(--laranja2),var(--laranja));box-shadow:0 6px 14px rgba(242,140,15,.3)}
+  .categoria h2::after{content:"";flex:1;height:1px;background:var(--borda);margin-left:8px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
   .card{display:block;text-decoration:none;color:inherit;padding:22px;border-radius:18px;background:var(--card);
-    border:1px solid var(--borda);backdrop-filter:blur(10px);transition:.25s;position:relative;overflow:hidden}
-  .card::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(34,211,238,.18),transparent 60%);opacity:0;transition:.25s}
-  .card:hover{transform:translateY(-4px);border-color:rgba(34,211,238,.6);box-shadow:0 14px 40px rgba(0,0,0,.35)}
-  .card:hover::after{opacity:1}
-  .card .emoji{font-size:30px}
-  .card h3{margin-top:12px;font-size:19px}
+    border:1px solid var(--borda);transition:.22s;position:relative;overflow:hidden;box-shadow:0 2px 10px rgba(60,40,10,.04)}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--laranja);transform:scaleY(0);transition:.22s}
+  .card:hover{transform:translateY(-4px);border-color:#f5c27e;box-shadow:0 16px 36px rgba(242,140,15,.16)}
+  .card:hover::before{transform:scaleY(1)}
+  .card .emoji{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:26px;background:var(--laranja-claro)}
+  .card h3{margin-top:14px;font-size:19px;color:var(--preto)}
   .card p{margin-top:6px;color:var(--sub);font-size:14px;line-height:1.45}
-  .card .ir{margin-top:14px;font-size:13px;color:var(--ciano);font-weight:600}
+  .card .ir{margin-top:14px;font-size:13px;color:var(--laranja);font-weight:700}
+  .card .novo{position:absolute;top:16px;right:16px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;
+    background:var(--preto);color:#fff;padding:3px 9px;border-radius:999px}
   footer{margin-top:60px;text-align:center;color:var(--sub);font-size:12px}
 </style>
 </head>
 <body>
-  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
-  <div class="grade"></div>
-  <img class="marca" src="assets/logo-sanbox.png" alt="" onerror="this.remove()">
+  <div class="faixa"></div><div class="grade"></div>
+  <div class="quadro q1"></div><div class="quadro q2"></div>
 
   <main>
     <header>
       <img class="logo" src="assets/logo-sanbox.png" alt="Sanbox Comércio de Eletrônicos"
            onerror="this.style.display='none';document.querySelector('.logo-txt').style.display='block'">
-      <div class="logo-txt">SANBOX</div>
+      <div class="logo-txt">san<b>box</b></div>
       <div class="empresa">Sanbox Comércio de Eletrônicos</div>
       <h1>Relatórios e Estatísticas <span>Sanbox</span></h1>
       <div class="linha"></div>
@@ -84,6 +83,20 @@
           <div class="ir">Abrir relatório →</div>
         </a>
         <!-- Para novas páginas, copie o bloco <a class="card"> acima e troque o href/título. -->
+      </div>
+    </section>
+
+    <!-- ===================== REPUTAÇÃO ===================== -->
+    <section class="categoria">
+      <h2><span class="ico">⭐</span>Reputação</h2>
+      <div class="cards">
+        <a class="card" href="reclamacoes_mercado_livre.html">
+          <span class="novo">Novo</span>
+          <div class="emoji">📣</div>
+          <h3>Reclamações Mercado Livre</h3>
+          <p>Pedidos impactando a reputação, mediações e revisões, com ranking por SKU, transportadora e motivo.</p>
+          <div class="ir">Abrir relatório →</div>
+        </a>
       </div>
     </section>
 

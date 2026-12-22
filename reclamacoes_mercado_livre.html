@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reclamações Mercado Livre · Sanbox</title>
+<link rel="icon" href="assets/logo-sanbox.png">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --laranja:#f28c0f; --laranja-esc:#c96f00; --laranja-claro:#fff4e6; --preto:#141414;
+    --bg:#f5f3ef; --card:#fff; --borda:#ebe6de; --texto:#1b1b1b; --sub:#6b6b6b;
+    --vermelho:#dc2626; --ambar:#d97706; --rosa:#be123c; --verde:#16a34a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--texto);min-height:100vh}
+  select,input,button{font-family:inherit}
+  .wrap{max-width:1600px;margin:0 auto;padding:18px 24px 50px}
+
+  /* ---------- cabeçalho ---------- */
+  .cab{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .voltar{text-decoration:none;color:var(--sub);font-size:13px;padding:6px 11px;border:1px solid var(--borda);border-radius:999px}
+  .voltar:hover{background:var(--laranja-claro)}
+  .logo{height:34px}
+  .cab h1{font-size:21px;font-weight:800}
+  .controles{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .controles select,.controles input{padding:8px 12px;border:1px solid #d9d2c7;border-radius:8px;background:#fff;font-size:14px}
+  .toggle{display:inline-flex;background:#f1ede7;border-radius:10px;padding:3px}
+  .toggle button{border:0;background:none;padding:7px 14px;border-radius:8px;font-size:14px;color:var(--sub);cursor:pointer}
+  .toggle button.ativo{background:#fff;color:var(--laranja-esc);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .datas{display:none;gap:6px;align-items:center;font-size:13px;color:var(--sub)}
+  .datas.on{display:flex}
+  .icone{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:14px}
+  .icone:hover{background:var(--laranja-claro)}
+  .icone:disabled{opacity:.5;cursor:wait}
+  .aviso{margin-top:10px;background:var(--laranja-claro);border:1px solid #f5c27e;color:#7a4300;border-radius:10px;padding:8px 14px;font-size:13px;display:none}
+
+  /* ---------- KPIs ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+  @media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:16px 18px}
+  .kpi .rot{font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.6px;text-transform:uppercase}
+  .kpi .val{margin-top:8px;display:flex;align-items:baseline;gap:8px}
+  .kpi .val b{font-size:30px;font-weight:800;line-height:1}
+  .kpi .val span{font-size:15px;font-weight:700;color:var(--sub)}
+  .kpi .det{margin-top:6px;font-size:12px;color:var(--sub)}
+  .kpi .det b{color:var(--texto)}
+  .dl{font-size:12px;font-weight:700;margin-left:4px}
+  .dl.ruim{color:var(--vermelho)} .dl.bom{color:var(--verde)} .dl.igual{color:var(--sub)}
+
+  /* ---------- abas ---------- */
+  .abas{display:flex;gap:6px;margin-top:18px;padding-bottom:12px;border-bottom:1px solid var(--borda);flex-wrap:wrap}
+  .aba{border:0;background:none;padding:9px 16px;border-radius:8px;font-size:15px;color:#555;cursor:pointer}
+  .aba:hover{background:#ece7df}
+  .aba.ativa{background:var(--laranja);color:#fff;font-weight:700}
+
+  .card{background:var(--card);border:1px solid var(--borda);border-radius:14px;margin-top:16px}
+  .card-graf{padding:18px 20px}
+  .card-graf h3{font-size:18px;font-weight:800;margin-bottom:8px}
+  .graf{position:relative}
+
+  .barra{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+  .busca{flex:1;min-width:260px;position:relative}
+  .busca input{width:100%;padding:10px 14px 10px 36px;border:1px solid var(--borda);border-radius:10px;font-size:14px;background:#fff}
+  .busca input:focus{outline:2px solid #f8cf95;border-color:var(--laranja)}
+  .busca::before{content:"🔍";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.55}
+  .barra select{padding:10px 12px;border:1px solid var(--borda);border-radius:10px;background:#fff;font-size:14px}
+  .contagem{font-size:13px;color:var(--sub)}
+
+  /* ---------- tabela ---------- */
+  .tab{overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;padding:14px 16px;font-size:12px;font-weight:700;color:#444;text-transform:uppercase;background:#fbfaf7;border-bottom:1px solid var(--borda);white-space:nowrap}
+  td{padding:14px 16px;border-bottom:1px solid #f0ece6;vertical-align:middle}
+  tbody tr:hover{background:#fffcf7}
+  tr.destaque{background:#fff4e6 !important;transition:background 1.5s}
+  .nome{font-weight:700;min-width:150px;display:inline-block}
+  .qtd{display:inline-block;min-width:30px;text-align:center;padding:3px 9px;border-radius:999px;background:#efe9e0;font-weight:700;font-size:13px}
+  .marca{display:inline-block;padding:3px 10px;border-radius:999px;background:#f1ede7;font-size:12px;font-weight:700;text-transform:uppercase}
+  .prod{min-width:240px;max-width:380px;color:#333}
+  .comp{white-space:nowrap;color:var(--sub)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;min-width:280px;max-width:470px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #f3c88f;background:#fffaf3;color:#8a4b00;padding:3px 4px 3px 9px;border-radius:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+  .chip b{background:#efe2cf;color:#3d2600;border-radius:4px;padding:0 6px;font-size:12px}
+  .chip:hover{border-color:var(--laranja)}
+  .chip.on{background:var(--laranja);border-color:var(--laranja);color:#fff}
+  .chip.on b{background:#fff;color:var(--laranja-esc)}
+  .chip .pt{width:8px;height:8px;border-radius:50%}
+  .coms{min-width:320px;max-width:460px;max-height:136px;overflow:auto;display:flex;flex-direction:column;gap:5px;padding-right:4px}
+  .com{background:#fafafa;border-left:3px solid var(--laranja);border-radius:4px;font-size:13px;line-height:1.35;flex-shrink:0}
+  .com-linha{display:flex;align-items:center;gap:6px;padding:6px 10px;cursor:pointer;color:#333}
+  .com-linha:hover,.com.ab .com-linha{background:var(--laranja-claro)}
+  .com .ic{opacity:.5}
+  .com .tx{flex:1}
+  .com .nx{background:#efe2cf;color:#3d2600;border-radius:4px;padding:0 6px;font-size:11px;font-weight:700}
+  .com .seta{color:var(--sub);font-size:11px}
+  .peds{padding:4px 10px 8px 28px;display:flex;flex-direction:column;gap:4px}
+  .ped{display:flex;align-items:center;gap:8px;font-size:12.5px}
+  .ped a{color:#1d5fbf;font-weight:700;text-decoration:none}
+  .ped a:hover{text-decoration:underline}
+  .resumo{background:linear-gradient(135deg,#fffaf2,#fff);border:1px solid #f3dcb8;border-radius:14px;padding:14px 20px;margin-top:16px;font-size:14px;line-height:1.65}
+  .resumo h4{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#8a4b00;margin-bottom:4px}
+  .resumo ul{padding-left:18px}
+  .filtrado{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;border:1px solid #f3c88f;background:var(--laranja-claro);color:#8a4b00;font-weight:700;font-size:12px;padding:3px 9px;border-radius:6px;cursor:pointer}
+  .vazio{padding:40px;text-align:center;color:var(--sub)}
+  .acao{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#eef0f3;color:#475467}
+  .acao.med{background:#fff4d6;color:#7a5200} .acao.rec{background:#fdecec;color:#b42318} .acao.rem{background:#e7f6ea;color:#166534}
+  .venda a{color:#1d5fbf;font-weight:700;text-decoration:none}
+  .venda a:hover{text-decoration:underline}
+  .mut{color:var(--sub);font-size:12px}
+  .lula{text-decoration:none;margin-left:4px}
+
+  /* modal / toast / carregando */
+  .fundo{position:fixed;inset:0;background:rgba(20,20,20,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .fundo.aberto{display:flex}
+  .modal{background:#fff;border-radius:16px;width:100%;max-width:460px;overflow:hidden}
+  .modal-topo{padding:16px 20px;background:var(--preto);color:#fff;border-bottom:3px solid var(--laranja)}
+  .modal-topo p{font-size:13px;color:#ccc;margin-top:4px}
+  .modal-corpo{padding:18px 20px}
+  .modal-corpo input{width:100%;padding:10px 12px;border:1px solid var(--borda);border-radius:10px;font-size:14px}
+  .modal-rodape{padding:12px 20px;display:flex;justify-content:flex-end;background:#fbfaf7;border-top:1px solid var(--borda)}
+  .btn{border:0;background:var(--laranja);color:#fff;font-weight:700;padding:9px 16px;border-radius:10px;cursor:pointer}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--preto);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;transition:.3s;z-index:200}
+  #toast.mostrar{transform:translateX(-50%) translateY(0)}
+  #toast.erro{background:#b91c1c}
+  .carregando{grid-column:1/-1;padding:40px;text-align:center;color:var(--sub)}
+  .spin{width:30px;height:30px;border:4px solid #f3e3cc;border-top-color:var(--laranja);border-radius:50%;margin:0 auto 10px;animation:gira 1s linear infinite}
+  @keyframes gira{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="cab">
+    <a class="voltar" href="index.html">← Início</a>
+    <img class="logo" src="assets/logo-sanbox.png" alt="Sanbox" onerror="this.remove()">
+    <h1>Reclamações Mercado Livre</h1>
+    <div class="controles">
+      <select id="periodo" title="Período (pela data da reclamação)">
+        <option value="tudo">Todo o Período</option>
+        <option value="7">Últimos 7 dias</option>
+        <option value="15">Últimos 15 dias</option>
+        <option value="20">Últimos 20 dias</option>
+        <option value="30">Últimos 30 dias</option>
+        <option value="custom">Período específico…</option>
+      </select>
+      <span class="datas" id="datas"><input type="date" id="de"> até <input type="date" id="ate"></span>
+      <select id="comp">
+        <option value="nenhum">Sem Comparativo</option>
+        <option value="anterior">Comparar com período anterior</option>
+        <option value="custom">Comparar com período específico…</option>
+      </select>
+      <span class="datas" id="cdatas"><input type="date" id="cde"> até <input type="date" id="cate"></span>
+      <div class="toggle" id="toggle">
+        <button data-modo="impacto">Apenas Afetando a Reputação</button>
+        <button data-modo="todos">Todas</button>
+      </div>
+      <button class="icone" id="btnCsv" title="Baixar relatório CSV da aba atual (com os filtros aplicados)">⬇ CSV</button>
+      <button class="icone" id="btnAtualizar" title="Recarregar dados">⟳</button>
+      <button class="icone" id="btnChave" title="Chave de acesso">🔑</button>
+    </div>
+  </div>
+  <div class="aviso" id="aviso"></div>
+
+  <div class="kpis" id="kpis"><div class="carregando"><div class="spin"></div>Carregando dados das planilhas...</div></div>
+
+  <nav class="abas">
+    <button class="aba" data-aba="tr">Transportadora</button>
+    <button class="aba" data-aba="sku">SKUs / Produtos</button>
+    <button class="aba" data-aba="mo">Motivos da Reclamação</button>
+    <button class="aba" data-aba="ped">Consulta Pedidos com Impacto</button>
+  </nav>
+
+  <div id="conteudo"></div>
+</div>
+
+<div class="fundo" id="modalChave">
+  <div class="modal">
+    <div class="modal-topo"><h3>Chave de acesso</h3><p>Informe a chave definida nos Apps Scripts (API_KEY). Fica salva só neste navegador.</p></div>
+    <div class="modal-corpo"><input id="inChave" type="password" autocomplete="off"></div>
+    <div class="modal-rodape"><button class="btn" id="salvarChave">Salvar e carregar</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ======================================================================
+   CONFIGURAÇÃO — cole aqui as URLs dos Apps da Web (terminam em /exec)
+   ====================================================================== */
+const API_REPUTACAO = 'https://script.google.com/macros/s/AKfycbzzqkmmDEavsWNNl3_qdHsNSbb622F2_kds_uQL1hEdo_HLYrxVHU2DrBsmSv6PtFyX/exec';
+const API_OCTA      = 'https://script.google.com/macros/s/AKfycbwGRXY3WVT_uMA-PMo6fcDHjSg7QO4_6tT2WZocan35A5JtcPSl3Sdl1thjB4oUNryO/exec';
+
+/* cores fixas por motivo (ordem validada para daltonismo); a cor segue o motivo, não a posição */
+const PALETA = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const COR_OUTROS = '#b5b5b5';
+const LARANJA = '#f28c0f';
+
+const st = {
+  rows: [], marcas: [], tickets: {}, demo: false,
+  modo: 'impacto', periodo: 'tudo', de: '', ate: '', comp: 'nenhum', cde: '', cate: '',
+  aba: 'tr', busca: { tr: '', sku: '', mo: '', ped: '' }, marca: '', filtro: {}, comAberto: new Set()
+};
+const charts = {};
+let corMotivo = {};
+
+/* ---------------- utilidades ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const chave = () => localStorage.getItem('sanbox_api_key') || '';
+const configurado = u => u && u.indexOf('COLE_AQUI') !== 0;
+const pct = (a, b) => b ? a / b * 100 : 0;
+const fPct = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+function toast(msg, erro) {
+  const t = $('#toast'); t.textContent = msg; t.className = (erro ? 'erro ' : '') + 'mostrar';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.className = erro ? 'erro' : '', 3500);
+}
+
+/* datas */
+function parseData(s) {
+  const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (!m) return null;
+  return new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1]).getTime();
+}
+function hoje0() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function addDias(ms, n) { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); }
+function isoMs(v) { if (!v) return null; const [a, m, d] = v.split('-').map(Number); return new Date(a, m - 1, d).getTime(); }
+const fData = ms => new Date(ms).toLocaleDateString('pt-BR');
+
+/* ---------------- regras ---------------- */
+const acaoEh = (r, a) => norm(r.acao) === a;
+// Pedido impactando: Tempo de Impacto = Válido e Ação Tomada ≠ Impacto Removido
+const ehImpacto = r => norm(r.tempo) === 'valido' && !acaoEh(r, 'impacto removido');
+function clsAcao(a) { const n = norm(a); return n === 'em mediacao' ? 'med' : n === 'revisao recusada' ? 'rec' : n === 'impacto removido' ? 'rem' : ''; }
+
+function detectarMarca(produto) {
+  const p = ' ' + norm(produto).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  for (const m of st.marcas) { const k = norm(m).replace(/[^a-z0-9]+/g, ' ').trim(); if (k && p.includes(' ' + k + ' ')) return m; }
+  return 'Sem marca';
+}
+/* junta grafias do mesmo valor ("produto Avariado" = "Produto Avariado") */
+function canonizar(rows, campo, vazio) {
+  const cont = {};
+  rows.forEach(r => { const v = String(r[campo] || '').replace(/\s+/g, ' ').trim(), k = norm(v); if (!k || k === '-') return; (cont[k] = cont[k] || {})[v] = (cont[k][v] || 0) + 1; });
+  const nome = {};
+  Object.keys(cont).forEach(k => nome[k] = Object.entries(cont[k]).sort((a, b) => b[1] - a[1] || (/^[A-ZÀ-Ú]/.test(b[0]) - /^[A-ZÀ-Ú]/.test(a[0])))[0][0]);
+  rows.forEach(r => { const k = norm(String(r[campo] || '').replace(/\s+/g, ' ')); r[campo] = k && k !== '-' ? nome[k] : vazio; });
+}
+function prepararLinhas(brutas) {
+  const rows = brutas.map(b => Object.assign({}, b, { dRecl: parseData(b.dataRecl), sku: String(b.sku || '').trim() || 'Sem SKU' }));
+  canonizar(rows, 'motivo', 'Sem motivo');
+  canonizar(rows, 'transportadora', 'Sem transportadora');
+  canonizar(rows, 'acao', 'Sem ação');
+  rows.forEach(r => {
+    r.valido = norm(r.tempo) === 'valido';
+    r.impacto = ehImpacto(r);
+    r.marca = r.marca && r.marca !== '(Sem marca)' ? r.marca : detectarMarca(r.produto);
+    r.ticket = st.tickets[norm(r.venda)] || st.tickets[norm(r.pedido)] || null;
+    r._b = norm([r.venda, r.pedido, r.sku, r.produto, r.marca, r.motivo, r.comentario, r.acao, r.transportadora, r.uf, r.chamado].join(' '));
+  });
+  corMotivo = {};
+  agrupar(rows, r => r.motivo).slice(0, PALETA.length).forEach((g, i) => corMotivo[g.key] = PALETA[i]);
+  return rows;
+}
+const cor = m => corMotivo[m] || COR_OUTROS;
+
+/* ---------------- períodos ---------------- */
+function periodoAtual() {
+  if (st.periodo === 'tudo') return { de: null, ate: null };
+  if (st.periodo === 'custom') return { de: isoMs(st.de), ate: isoMs(st.ate) };
+  return { de: addDias(hoje0(), -(+st.periodo - 1)), ate: hoje0() };
+}
+function periodoComp(p) {
+  if (st.comp === 'anterior' && p.de != null && p.ate != null) {
+    const n = Math.round((p.ate - p.de) / 864e5) + 1;
+    return { de: addDias(p.de, -n), ate: addDias(p.de, -1) };
+  }
+  if (st.comp === 'custom' && (st.cde || st.cate)) return { de: isoMs(st.cde), ate: isoMs(st.cate) };
+  return null;
+}
+function dentro(r, p) {
+  if (p.de == null && p.ate == null) return true;
+  if (r.dRecl == null) return false;
+  return (p.de == null || r.dRecl >= p.de) && (p.ate == null || r.dRecl <= p.ate);
+}
+const txtPer = p => (p.de != null ? fData(p.de) : 'início') + ' a ' + (p.ate != null ? fData(p.ate) : 'hoje');
+
+/* linhas do período + chave Afetando/Todas (+ marca + busca) */
+function linhas(p, o) {
+  o = o || {};
+  const termos = o.busca ? norm(o.busca).split(' ') : [];
+  return st.rows.filter(r => dentro(r, p) && (st.modo === 'todos' || r.impacto)
+    && (!o.marca || r.marca === o.marca) && termos.every(t => r._b.includes(t)));
+}
+function agrupar(rows, fn) {
+  const m = new Map();
+  rows.forEach(r => { const k = fn(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  return [...m.entries()].map(([key, rs]) => ({ key, rows: rs, n: rs.length }))
+    .sort((a, b) => b.n - a.n || String(a.key).localeCompare(String(b.key), 'pt-BR', { numeric: true }));
+}
+const produtoDe = rows => (agrupar(rows, r => r.produto)[0] || {}).key || '';
+
+/* ---------------- API ---------------- */
+async function api(url, payload) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: chave() }, payload)) });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'Erro desconhecido');
+  return j;
+}
+async function carregar() {
+  if (!configurado(API_REPUTACAO)) { usarDemo(); return; }
+  if (!chave()) { abrirModal(); return; }
+  $('#btnAtualizar').disabled = true;
+  try {
+    const [rep, octa] = await Promise.all([
+      api(API_REPUTACAO, { action: 'getData' }),
+      configurado(API_OCTA) ? api(API_OCTA, { action: 'getTickets' }).catch(e => { toast('Octadesk indisponível: ' + e.message, true); return { tickets: [] }; }) : { tickets: [] }
+    ]);
+    st.marcas = rep.marcas || [];
+    st.tickets = indexarTickets(octa.tickets || []);
+    st.rows = prepararLinhas(rep.rows || []);
+    $('#btnAtualizar').title = (rep.ultimaAtualizacao || '') + ' · carregado às ' + new Date(rep.atualizadoEm).toLocaleTimeString('pt-BR');
+    render();
+  } catch (e) {
+    $('#kpis').innerHTML = `<div class="carregando">⚠️ ${esc(e.message)}</div>`;
+    if (/chave/i.test(e.message)) abrirModal();
+  } finally { $('#btnAtualizar').disabled = false; }
+}
+function indexarTickets(lista) {
+  const m = {};
+  lista.forEach(t => [t.pedido, t.pedidoSecundario].forEach(p => { const k = norm(p); if (k && !m[k]) m[k] = t; }));
+  return m;
+}
+
+/* ---------------- render ---------------- */
+function render() {
+  const p = periodoAtual(), pc = periodoComp(p);
+  document.querySelectorAll('#toggle button').forEach(b => b.classList.toggle('ativo', b.dataset.modo === st.modo));
+  document.querySelectorAll('.aba').forEach(b => b.classList.toggle('ativa', b.dataset.aba === st.aba));
+  $('#datas').classList.toggle('on', st.periodo === 'custom');
+  $('#cdatas').classList.toggle('on', st.comp === 'custom');
+  const avisos = [];
+  if (st.demo) avisos.push('⚠️ <b>Modo demonstração</b> — dados fictícios. Cole as URLs dos Apps Scripts em <code>API_REPUTACAO</code> e <code>API_OCTA</code>.');
+  if (st.comp === 'anterior' && !pc) avisos.push('Para comparar com o período anterior, escolha um período (ex.: Últimos 30 dias).');
+  if (pc) avisos.push(`Comparando <b>${txtPer(p)}</b> com <b>${txtPer(pc)}</b>.`);
+  $('#aviso').innerHTML = avisos.join(' &nbsp;·&nbsp; ');
+  $('#aviso').style.display = avisos.length ? 'block' : 'none';
+
+  renderKpis(p, pc);
+  Object.keys(charts).forEach(k => { charts[k].destroy(); delete charts[k]; });
+  ({ tr: renderTr, sku: renderSku, mo: renderMo, ped: renderPed })[st.aba](p, pc);
+}
+
+/* ---------------- KPIs ---------------- */
+function calcKpi(p) {
+  const P = st.rows.filter(r => dentro(r, p));
+  const u = st.modo === 'impacto' ? P.filter(r => r.valido) : P; // base das %: Válidos (ou todas, na chave "Todas")
+  return { u: u.length, imp: P.filter(r => r.impacto).length,
+    med: u.filter(r => acaoEh(r, 'em mediacao')).length, rec: u.filter(r => acaoEh(r, 'revisao recusada')).length, rem: u.filter(r => acaoEh(r, 'impacto removido')).length };
+}
+function renderKpis(p, pc) {
+  const k = calcKpi(p), kc = pc ? calcKpi(pc) : null;
+  const ini60 = addDias(hoje0(), -59);
+  const u60 = st.rows.filter(r => r.dRecl != null && r.dRecl >= ini60);
+  const i60 = u60.filter(r => r.impacto).length;
+  const base = st.modo === 'impacto' ? 'válidos' : 'reclamações';
+  const dl = (a, b, bomSubir) => {
+    if (!kc) return '';
+    const d = a - b;
+    return `<span class="dl ${!d ? 'igual' : (d > 0) === bomSubir ? 'bom' : 'ruim'}" title="Período comparado: ${b}">${d > 0 ? '▲ +' + d : d < 0 ? '▼ ' + d : '='}</span>`;
+  };
+  const card = (rot, corV, n, ant, bom, det) => `<div class="kpi"><div class="rot">${rot}</div>
+    <div class="val"><b style="color:${corV}">${n}</b><span>${fPct(pct(n, k.u))}</span>${dl(n, ant, bom)}</div>
+    <div class="det">${det || `de <b>${k.u}</b> ${base}`}</div></div>`;
+  $('#kpis').innerHTML =
+    card('Pedidos afetando a reputação', 'var(--vermelho)', k.imp, kc && kc.imp, false, `de <b>${k.u}</b> ${base} · últimos 60 dias: <b>${fPct(pct(i60, u60.length))}</b> (${i60}/${u60.length})`) +
+    card('Em mediação', 'var(--ambar)', k.med, kc && kc.med, false) +
+    card('Revisão recusada', 'var(--rosa)', k.rec, kc && kc.rec, false) +
+    card('Impacto removido', 'var(--verde)', k.rem, kc && kc.rem, true);
+}
+
+/* ---------------- gráficos ---------------- */
+Chart.defaults.font.family = '"Segoe UI",Roboto,Arial,sans-serif';
+Chart.defaults.color = '#555';
+Chart.defaults.borderColor = '#eeeae4';
+Chart.defaults.plugins.tooltip.backgroundColor = '#191919';
+const rotulos = { id: 'rotulos', afterDatasetsDraw(c) {
+  const ctx = c.ctx, ds = c.data.datasets[0], tot = ds.data.reduce((a, b) => a + b, 0);
+  ctx.save(); ctx.font = '600 12px "Segoe UI"';
+  c.getDatasetMeta(0).data.forEach((el, i) => {
+    const v = ds.data[i]; if (!v || !c.getDataVisibility(i)) return;
+    if (c.config.type === 'doughnut') { if (v / tot < .025) return; const pp = el.tooltipPosition(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v, pp.x, pp.y); }
+    else if (c.options.indexAxis === 'y') { ctx.fillStyle = '#444'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(v, el.x + 6, el.y); }
+    else { ctx.fillStyle = '#444'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(v, el.x, el.y - 4); }
+  });
+  ctx.restore();
+} };
+function grafico(id, cfg) { const el = document.getElementById(id); if (el) charts[id] = new Chart(el, Object.assign(cfg, { plugins: [rotulos] })); }
+const corta = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const hover = (e, el) => e.native.target.style.cursor = el.length ? 'pointer' : 'default';
+
+/* ---------------- tabela de ranking (usada nas 3 abas) ---------------- */
+/* cfg: { aba, grupos, mapAnt, temComp, cab:[...], cels:g=>[...], chips:[{titulo,fn,cor?}] } */
+function tabelaRanking(cfg) {
+  if (!cfg.grupos.length) return '<div class="card"><div class="vazio">Nenhuma reclamação com os filtros atuais.</div></div>';
+  return `<div class="card tab"><table><thead><tr>${cfg.cab.map(c => `<th>${c}</th>`).join('')}<th>Qtd</th><th>Comparativo</th>
+    ${cfg.chips.map(c => `<th>${c.titulo}</th>`).join('')}<th>Comentários & Ocorrências</th></tr></thead><tbody>
+    ${cfg.grupos.map(g => {
+      const id = cfg.aba + '|' + g.key, f = st.filtro[id];
+      const coms = f ? g.rows.filter(r => cfg.chips[f.c].fn(r) === f.v) : g.rows;
+      return `<tr data-k="${esc(g.key)}">${cfg.cels(g).map(c => `<td>${c}</td>`).join('')}
+        <td><span class="qtd">${g.n}</span></td>
+        <td class="comp">${celComp(g.n, cfg.temComp ? (cfg.mapAnt[g.key] || 0) : null)}</td>
+        ${cfg.chips.map((c, ci) => `<td><div class="chips">${agrupar(g.rows, c.fn).map(x =>
+          `<span class="chip ${f && f.c === ci && f.v === x.key ? 'on' : ''}" data-f="${esc(id)}" data-c="${ci}" data-v="${esc(x.key)}" title="Filtrar comentários por ${esc(x.key)}">${c.cor ? `<span class="pt" style="background:${cor(x.key)}"></span>` : ''}${esc(x.key)}: <b>${x.n}</b></span>`).join('')}</div></td>`).join('')}
+        <td><div class="coms">${f ? `<span class="filtrado" data-limpaf="${esc(id)}">Filtrado por: ${esc(f.v)} ✕</span>` : ''}${listaComentarios(coms, id)}</div></td>
+      </tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+function celComp(n, ant) {
+  if (ant == null) return '-';
+  const d = n - ant;
+  return `<span class="dl ${!d ? 'igual' : d > 0 ? 'ruim' : 'bom'}">${d > 0 ? '▲ +' + d : d < 0 ? '▼ ' + d : '='}</span> <span class="mut">antes ${ant}</span>`;
+}
+/* link do pedido no Mercado Livre (coluna Pedido; se vazia, Nº Venda) */
+const nPedido = r => String(r.pedido || r.venda || '').trim();
+function linkPedido(r) { return `https://vendedores.mercadolivre.com.br/vendas/${encodeURIComponent(nPedido(r))}/detalhe#metrics-item-actions#metrics-item-actions`; }
+function linkTicket(t) { return `https://app.octadesk.com/ticket/edit/${encodeURIComponent(t.numero)}`; }
+function lula(r) {
+  return r.ticket ? `<a class="lula" href="${esc(linkTicket(r.ticket))}" target="_blank" rel="noopener" title="Abrir ticket #${esc(r.ticket.numero)} no Octadesk${r.ticket.status ? ' · ' + esc(r.ticket.status) : ''}">🦑</a>` : '';
+}
+/* comentários iguais viram uma linha só; ao clicar, abre a lista de pedidos com aquele comentário */
+function listaComentarios(rows, id) {
+  const grupos = agrupar(rows.slice().sort((a, b) => (b.dRecl || 0) - (a.dRecl || 0)), r => norm(r.comentario) || '§' + r.motivo);
+  return grupos.map(g => {
+    const k = id + '|' + g.key, ab = st.comAberto.has(k), r0 = g.rows[0];
+    const texto = r0.comentario ? esc(r0.comentario) : `<i class="mut">${esc(r0.motivo)} (sem comentário)</i>`;
+    return `<div class="com ${ab ? 'ab' : ''}">
+      <div class="com-linha" data-com="${esc(k)}" title="Clique para ver os pedidos"><span class="ic">💬</span><span class="tx">${texto}</span>
+        ${g.n > 1 ? `<span class="nx">${g.n}</span>` : ''}${g.n === 1 ? lula(r0) : ''}<span class="seta">${ab ? '▾' : '▸'}</span></div>
+      ${ab ? `<div class="peds">${g.rows.map(r => `<div class="ped"><a href="${esc(linkPedido(r))}" target="_blank" rel="noopener" title="Abrir pedido no Mercado Livre">${esc(nPedido(r))}</a>
+        <span class="mut">${esc(r.dataRecl)} · ${esc(r.sku)}</span>${lula(r)}</div>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+function barraBusca(aba, ph, extra, n) {
+  return `<div class="barra"><div class="busca"><input type="search" data-busca="${aba}" placeholder="${ph}" value="${esc(st.busca[aba])}"></div>${extra || ''}<span class="contagem">${n}</span></div>`;
+}
+function mapaAnt(pc, o, fn) { const m = {}; if (pc) agrupar(linhas(pc, o), fn).forEach(g => m[g.key] = g.n); return m; }
+function irPara(k) {
+  const tr = [...document.querySelectorAll('#conteudo tbody tr')].find(t => t.dataset.k === k);
+  if (tr) { tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); tr.classList.add('destaque'); setTimeout(() => tr.classList.remove('destaque'), 1600); }
+}
+
+/* ---------------- resumo automático (fica no fim de cada aba) ---------------- */
+const principal = (rows, fn) => agrupar(rows, fn)[0] || { key: '—', n: 0 };
+function caixaResumo(itens) {
+  itens = itens.filter(Boolean);
+  return itens.length ? `<div class="resumo"><h4>📌 Resumo da análise</h4><ul>${itens.map(i => `<li>${i}</li>`).join('')}</ul></div>` : '';
+}
+function linhasComp(grupos, mapAnt, pc, rotulo) {
+  if (!pc) return [];
+  const tot = grupos.reduce((s, g) => s + g.n, 0), ant = Object.values(mapAnt).reduce((s, n) => s + n, 0), d = tot - ant;
+  const out = [!d ? `Mesmo volume do período comparado (<b>${ant}</b>).`
+    : `${d > 0 ? '<b style="color:#dc2626">Aumento</b>' : '<b style="color:#16a34a">Queda</b>'} de <b>${Math.abs(d)}</b> em relação ao período comparado (${ant} → ${tot}${ant ? ', ' + (d > 0 ? '+' : '') + fPct(pct(d, ant)) : ''}).`];
+  let alta = null;
+  grupos.forEach(g => { const x = g.n - (mapAnt[g.key] || 0); if (x > 0 && (!alta || x > alta.x)) alta = { k: g.key, x, a: mapAnt[g.key] || 0, n: g.n }; });
+  if (alta) out.push(`${rotulo} que mais cresceu: <b>${esc(alta.k)}</b> (${alta.a} → ${alta.n}).`);
+  return out;
+}
+const txtModo = () => st.modo === 'impacto' ? 'afetando a reputação' : 'no total';
+const ehAvaria = r => /avaria|embalagem estava danificada/.test(norm(r.motivo));
+
+function resumoTr(grupos, mapAnt, pc) {
+  const rows = grupos.flatMap(g => g.rows), tot = rows.length;
+  if (!tot) return '';
+  const l = grupos[0], m = principal(l.rows, r => r.motivo), s = principal(l.rows, r => r.sku);
+  const av = rows.filter(ehAvaria), tAv = principal(av, r => r.transportadora), sAv = principal(av.filter(r => r.transportadora === tAv.key), r => r.sku);
+  return caixaResumo([
+    `<b>${tot}</b> reclamações ${txtModo()}, distribuídas entre <b>${grupos.length}</b> transportadoras.`,
+    `<b>${esc(l.key)}</b> lidera com <b>${l.n}</b> (${fPct(pct(l.n, tot))}). Principal motivo: <b>${esc(m.key)}</b> (${m.n}); SKU mais reclamado: <b>${esc(s.key)}</b> (${s.n}).`,
+    av.length ? `Avarias somam <b>${av.length}</b> (${fPct(pct(av.length, tot))}). Quem mais avaria é <b>${esc(tAv.key)}</b> (${tAv.n}), principalmente o SKU <b>${esc(sAv.key)}</b> (${sAv.n}).` : '',
+    ...linhasComp(grupos, mapAnt, pc, 'Transportadora')
+  ]);
+}
+function resumoSku(grupos, mapAnt, pc) {
+  const rows = grupos.flatMap(g => g.rows), tot = rows.length;
+  if (!tot) return '';
+  const l = grupos[0], m = principal(l.rows, r => r.motivo), t = principal(l.rows, r => r.transportadora);
+  const top3 = grupos.slice(0, 3).reduce((s, g) => s + g.n, 0), mc = principal(rows, r => r.marca);
+  return caixaResumo([
+    `<b>${tot}</b> reclamações ${txtModo()} em <b>${grupos.length}</b> SKUs${st.marca ? ` da marca <b>${esc(st.marca)}</b>` : ''}.`,
+    `<b>${esc(l.key)}</b> (${esc(produtoDe(l.rows))}) lidera com <b>${l.n}</b> (${fPct(pct(l.n, tot))}). Principal motivo: <b>${esc(m.key)}</b> (${m.n}); principal transportadora: <b>${esc(t.key)}</b> (${t.n}).`,
+    grupos.length > 3 ? `Os 3 SKUs com mais reclamações concentram <b>${fPct(pct(top3, tot))}</b> do total.` : '',
+    !st.marca ? `Marca com mais reclamações: <b>${esc(mc.key)}</b> — ${mc.n} (${fPct(pct(mc.n, tot))}).` : '',
+    ...linhasComp(grupos, mapAnt, pc, 'SKU')
+  ]);
+}
+function resumoMo(grupos, mapAnt, pc) {
+  const rows = grupos.flatMap(g => g.rows), tot = rows.length;
+  if (!tot) return '';
+  const l = grupos[0], s = principal(l.rows, r => r.sku), t = principal(l.rows, r => r.transportadora);
+  return caixaResumo([
+    `<b>${grupos.length}</b> motivos diferentes em <b>${tot}</b> reclamações ${txtModo()}.`,
+    `<b>${esc(l.key)}</b> é o principal motivo: <b>${l.n}</b> (${fPct(pct(l.n, tot))}), concentrado no SKU <b>${esc(s.key)}</b> (${s.n} · ${esc(produtoDe(l.rows.filter(r => r.sku === s.key)))}) e na transportadora <b>${esc(t.key)}</b> (${t.n}).`,
+    grupos[1] ? `Em seguida: <b>${esc(grupos[1].key)}</b> (${grupos[1].n} · ${fPct(pct(grupos[1].n, tot))})${grupos[2] ? ` e <b>${esc(grupos[2].key)}</b> (${grupos[2].n} · ${fPct(pct(grupos[2].n, tot))})` : ''}.` : '',
+    ...linhasComp(grupos, mapAnt, pc, 'Motivo')
+  ]);
+}
+function resumoPed(rows) {
+  if (!rows.length) return '';
+  const med = rows.filter(r => acaoEh(r, 'em mediacao')).length, rec = rows.filter(r => acaoEh(r, 'revisao recusada')).length;
+  const nao = rows.filter(r => acaoEh(r, 'nao solicitada')).length, tk = rows.filter(r => r.ticket).length;
+  const s = principal(rows, r => r.sku), m = principal(rows, r => r.motivo);
+  return caixaResumo([
+    `<b>${rows.length}</b> pedidos afetando a reputação: <b>${med}</b> em mediação, <b>${rec}</b> com revisão recusada e <b>${nao}</b> sem revisão solicitada.`,
+    `Motivo mais comum: <b>${esc(m.key)}</b> (${m.n}); SKU mais presente: <b>${esc(s.key)}</b> (${s.n}).`,
+    `<b>${tk}</b> desses pedidos têm ticket no Octadesk (🦑).`
+  ]);
+}
+
+/* ---------------- relatório CSV (aba atual, com os filtros aplicados) ---------------- */
+function baixarCsv() {
+  const p = periodoAtual();
+  const rows = st.aba === 'ped'
+    ? st.rows.filter(r => r.impacto && dentro(r, p) && (!st.busca.ped || norm(st.busca.ped).split(' ').every(t => r._b.includes(t))))
+    : linhas(p, { busca: st.busca[st.aba], marca: st.aba === 'sku' ? st.marca : '' });
+  const cols = [['Data da Reclamação', 'dataRecl'], ['Nº Venda', 'venda'], ['Pedido', 'pedido'], ['Tempo de Impacto', 'tempo'], ['Afetando a Reputação', r => r.impacto ? 'Sim' : 'Não'],
+    ['SKU', 'sku'], ['Produto', 'produto'], ['Marca', 'marca'], ['Motivo', 'motivo'], ['Comentário', 'comentario'], ['Ação Tomada', 'acao'], ['Chamado', 'chamado'],
+    ['Transportadora', 'transportadora'], ['UF', 'uf'], ['Ticket Octadesk', r => r.ticket ? r.ticket.numero : ''], ['Link do Pedido', linkPedido], ['Link do Ticket', r => r.ticket ? linkTicket(r.ticket) : '']];
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const csv = '\ufeff' + [cols.map(c => q(c[0])).join(';')]
+    .concat(rows.sort((a, b) => (b.dRecl || 0) - (a.dRecl || 0)).map(r => cols.map(c => q(typeof c[1] === 'function' ? c[1](r) : r[c[1]])).join(';'))).join('\r\n');
+  const nomes = { tr: 'transportadoras', sku: 'skus', mo: 'motivos', ped: 'pedidos_com_impacto' };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `reclamacoes_ml_${nomes[st.aba]}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  toast(rows.length + ' reclamações exportadas.');
+}
+
+/* ====================== TRANSPORTADORA ====================== */
+function renderTr(p, pc) {
+  const o = { busca: st.busca.tr }, fn = r => r.transportadora;
+  const grupos = agrupar(linhas(p, o), fn), ant = mapaAnt(pc, o, fn);
+  $('#conteudo').innerHTML =
+    `<div class="card card-graf"><div class="graf" style="height:320px"><canvas id="g1"></canvas></div></div>` +
+    barraBusca('tr', 'Pesquisar transportadora, SKU, produto, motivo, comentário...', '', `${grupos.length} transportadoras`) +
+    tabelaRanking({ aba: 'tr', grupos, mapAnt: ant, temComp: !!pc, cab: ['Transportadora'], cels: g => [`<span class="nome">${esc(g.key)}</span>`],
+      chips: [{ titulo: 'Ranking dos Motivos', fn: r => r.motivo, cor: true }, { titulo: 'SKUs', fn: r => r.sku }] }) +
+    resumoTr(grupos, ant, pc);
+  grafico('g1', { type: 'bar',
+    data: { labels: grupos.map(g => g.key), datasets: [{ label: 'Reclamações', data: grupos.map(g => g.n), backgroundColor: LARANJA, borderRadius: 4, maxBarThickness: 140 }] },
+    options: { maintainAspectRatio: false, layout: { padding: { top: 20 } }, onHover: hover, onClick: (e, el) => el.length && irPara(grupos[el[0].index].key),
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } } });
+}
+
+/* ====================== SKUs / PRODUTOS ====================== */
+function renderSku(p, pc) {
+  const o = { busca: st.busca.sku, marca: st.marca }, fn = r => r.sku;
+  const grupos = agrupar(linhas(p, o), fn), ant = mapaAnt(pc, o, fn);
+  const top = grupos.slice(0, 15);
+  const marcas = [...new Set(st.marcas.concat(st.rows.map(r => r.marca)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  $('#conteudo').innerHTML =
+    `<div class="card card-graf"><h3>Top SKUs & Produtos</h3><div class="graf" style="height:${Math.max(160, top.length * 26 + 40)}px"><canvas id="g1"></canvas></div></div>` +
+    barraBusca('sku', 'Pesquisar SKU, produto, comentário, motivo...',
+      `<select id="fMarca"><option value="">Todas as marcas</option>${marcas.map(m => `<option ${m === st.marca ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`, `${grupos.length} SKUs`) +
+    tabelaRanking({ aba: 'sku', grupos, mapAnt: ant, temComp: !!pc, cab: ['SKU', 'Marca', 'Produto'],
+      cels: g => [`<span class="nome">${esc(g.key)}</span>`, `<span class="marca">${esc(g.rows[0].marca)}</span>`, `<div class="prod">${esc(produtoDe(g.rows))}</div>`],
+      chips: [{ titulo: 'Motivos', fn: r => r.motivo, cor: true }] }) +
+    resumoSku(grupos, ant, pc);
+  grafico('g1', { type: 'bar',
+    data: { labels: top.map(g => corta(g.key + ' - ' + produtoDe(g.rows), 42)), datasets: [{ label: 'Reclamações', data: top.map(g => g.n), backgroundColor: LARANJA, borderRadius: 4, barPercentage: .8 }] },
+    options: { indexAxis: 'y', maintainAspectRatio: false, layout: { padding: { right: 24 } }, onHover: hover, onClick: (e, el) => el.length && irPara(top[el[0].index].key),
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => top[it[0].dataIndex].key + ' - ' + produtoDe(top[it[0].dataIndex].rows) } } } } });
+}
+
+/* ====================== MOTIVOS ====================== */
+function renderMo(p, pc) {
+  const o = { busca: st.busca.mo }, fn = r => r.motivo;
+  const grupos = agrupar(linhas(p, o), fn), ant = mapaAnt(pc, o, fn);
+  $('#conteudo').innerHTML =
+    `<div class="card card-graf"><div class="graf" style="height:330px"><canvas id="g1"></canvas></div></div>` +
+    barraBusca('mo', 'Pesquisar motivo, comentário, SKU, produto, transportadora...', '', `${grupos.length} motivos`) +
+    tabelaRanking({ aba: 'mo', grupos, mapAnt: ant, temComp: !!pc, cab: ['Motivo'],
+      cels: g => [`<span class="nome"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${cor(g.key)};margin-right:6px"></span>${esc(g.key)}</span>`],
+      chips: [{ titulo: 'Ranking das Transportadoras', fn: r => r.transportadora }, { titulo: 'SKUs / Produtos', fn: r => r.sku }] }) +
+    resumoMo(grupos, ant, pc);
+  grafico('g1', { type: 'doughnut',
+    data: { labels: grupos.map(g => g.key), datasets: [{ data: grupos.map(g => g.n), backgroundColor: grupos.map(g => cor(g.key)), borderColor: '#fff', borderWidth: 2 }] },
+    options: { maintainAspectRatio: false, cutout: '52%', onHover: hover, onClick: (e, el) => el.length && irPara(grupos[el[0].index].key),
+      plugins: { legend: { position: 'right', labels: { usePointStyle: true, boxHeight: 8, padding: 12 } },
+        tooltip: { callbacks: { label: i => ` ${i.label}: ${i.raw} (${fPct(pct(i.raw, grupos.reduce((s, g) => s + g.n, 0)))})` } } } } });
+}
+
+/* ====================== CONSULTA PEDIDOS COM IMPACTO ====================== */
+function renderPed(p) {
+  const termos = st.busca.ped ? norm(st.busca.ped).split(' ') : [];
+  const rows = st.rows.filter(r => r.impacto && dentro(r, p) && termos.every(t => r._b.includes(t))).sort((a, b) => (b.dRecl || 0) - (a.dRecl || 0));
+  $('#conteudo').innerHTML =
+    barraBusca('ped', 'Pesquisar nº da venda, SKU, produto, motivo, transportadora, comentário...', '', `${rows.length} pedidos impactando`) +
+    (!rows.length ? '<div class="card"><div class="vazio">Nenhum pedido impactando com os filtros atuais.</div></div>' :
+    `<div class="card tab"><table><thead><tr><th>Data recl.</th><th>Pedido</th><th>SKU</th><th>Produto</th><th>Motivo</th><th>Comentário</th><th>Ação tomada</th><th>Transportadora</th></tr></thead><tbody>
+    ${rows.map(r => `<tr>
+      <td style="white-space:nowrap">${esc(r.dataRecl)}</td>
+      <td class="venda" style="white-space:nowrap"><a href="${esc(linkPedido(r))}" target="_blank" rel="noopener" title="Abrir pedido no Mercado Livre">${esc(nPedido(r))}</a>${lula(r)}</td>
+      <td><b>${esc(r.sku)}</b></td><td><div class="prod">${esc(r.produto)}</div></td><td>${esc(r.motivo)}</td>
+      <td style="min-width:220px">${esc(r.comentario) || '<span class="mut">—</span>'}</td>
+      <td><span class="acao ${clsAcao(r.acao)}">${esc(r.acao)}</span>${r.chamado && !/aplica/i.test(r.chamado) ? `<div class="mut">${esc(r.chamado)}</div>` : ''}</td>
+      <td>${esc(r.transportadora)}</td></tr>`).join('')}</tbody></table></div>`) +
+    resumoPed(rows);
+}
+
+/* ---------------- eventos ---------------- */
+function abrirModal() { $('#modalChave').classList.add('aberto'); setTimeout(() => $('#inChave').focus(), 50); }
+document.addEventListener('click', e => {
+  const t = e.target;
+  const m = t.closest('[data-modo]'); if (m) { st.modo = m.dataset.modo; render(); return; }
+  const a = t.closest('[data-aba]'); if (a) { st.aba = a.dataset.aba; render(); return; }
+  const ch = t.closest('.chip[data-f]');
+  if (ch) { const f = st.filtro[ch.dataset.f], c = +ch.dataset.c, v = ch.dataset.v; st.filtro[ch.dataset.f] = f && f.c === c && f.v === v ? null : { c, v }; render(); return; }
+  const lf = t.closest('[data-limpaf]'); if (lf) { st.filtro[lf.dataset.limpaf] = null; render(); return; }
+  if (t.closest('a')) return;
+  const cm = t.closest('[data-com]');
+  if (cm) {
+    const k = cm.dataset.com, caixa = cm.closest('.coms'), topo = caixa ? caixa.scrollTop : 0, linha = cm.closest('tr').dataset.k;
+    st.comAberto.has(k) ? st.comAberto.delete(k) : st.comAberto.add(k);
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+    const tr = [...document.querySelectorAll('#conteudo tbody tr')].find(x => x.dataset.k === linha);
+    if (tr && tr.querySelector('.coms')) tr.querySelector('.coms').scrollTop = topo;
+    return;
+  }
+  if (t.id === 'modalChave') $('#modalChave').classList.remove('aberto');
+});
+let tb;
+document.addEventListener('input', e => {
+  const b = e.target.closest('[data-busca]'); if (!b) return;
+  st.busca[b.dataset.busca] = b.value; clearTimeout(tb);
+  tb = setTimeout(() => { const pos = b.selectionStart; render(); const n = document.querySelector(`[data-busca="${b.dataset.busca}"]`); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250);
+});
+document.addEventListener('change', e => { if (e.target.id === 'fMarca') { st.marca = e.target.value; render(); } });
+$('#periodo').addEventListener('change', e => { st.periodo = e.target.value; render(); });
+$('#comp').addEventListener('change', e => { st.comp = e.target.value; render(); });
+['de', 'ate', 'cde', 'cate'].forEach(id => $('#' + id).addEventListener('change', e => { st[id] = e.target.value; render(); }));
+$('#btnAtualizar').addEventListener('click', carregar);
+$('#btnCsv').addEventListener('click', baixarCsv);
+$('#btnChave').addEventListener('click', () => { $('#inChave').value = chave(); abrirModal(); });
+$('#salvarChave').addEventListener('click', () => { localStorage.setItem('sanbox_api_key', $('#inChave').value.trim()); $('#modalChave').classList.remove('aberto'); carregar(); });
+$('#inChave').addEventListener('keydown', e => { if (e.key === 'Enter') $('#salvarChave').click(); });
+
+/* ---------------- dados de demonstração (fictícios) ---------------- */
+function usarDemo() {
+  st.demo = true;
+  let s = 42; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const pick = arr => { let v = rnd() * arr.reduce((a, x) => a + x[1], 0); for (const x of arr) if ((v -= x[1]) <= 0) return x[0]; return arr[0][0]; };
+  const skus = [['TI1571', 'Fogão Mueller Preto Fosco 5 Bocas Com Mesa Esmaltada', 14], ['TI1667', 'Fogão Mueller Titânio 5b Com Mesa Esmaltada', 8], ['TI1602', 'Fogão 4 Bocas Dako Magister Style Mesa Inox', 7],
+    ['TI1514', 'Fogão Mueller 5 Bocas Decorato Vetro Inox', 6], ['TI1090', 'Forno Elétrico De Mesa Philco 60L', 4], ['TI1524', 'Tanquinho De Lavar Roupa Mueller Plus 10kg', 3],
+    ['TI1580', 'Fogão 4 Bocas Dako Supreme Glass', 3], ['TI1603', 'Fogão 5 Bocas Dako Magister Espelhado', 2], ['TI1900', 'Máquina De Lavar Electrolux Efficient 12kg', 2], ['TI1760', 'Fogão 4 Bocas Atlas Coliseum', 1]];
+  const trans = [['Mercado Envios Places', 55], ['Alfa Transportes', 18], ['Brasil Web', 10], ['Rio Express Cargas', 5], ['Total Frenet', 3], ['MMA Cargas', 3], ['Atual Transportadora', 1], ['TECMAR TRANSPORTADORA', 1]];
+  const mot = [['Produto Avariado', 55], ['Defeito no Produto', 22], ['Item Faltante', 5], ['Descumpre as características do anúncio', 4], ['Não posso esperar a entrega', 2], ['Recebi outro tipo de produto', 2], ['Erro de Reenvio', 1], ['Não é da cor, tamanho ou modelo que escolhi', 1]];
+  const com = { 'Produto Avariado': ['Amassado na Lateral', 'Grade Quebrada', 'Amassado na Parte Frontal Superior', 'Vidro Solto e Porta Danificada', 'Arranhados e Amassados', 'Amassado na Mesa'],
+    'Defeito no Produto': ['Timer Não Funciona', 'Duas Bocas Não Funcionam', 'Forno Não Funciona', 'Não Está Gelando', 'Vazamento de Água'], 'Item Faltante': ['Faltou a grade', 'Esse Fogão é sem Tampa'] };
+  st.marcas = ['Mueller', 'SSound', 'Dako', 'Atlas', 'Braslar', 'Electrolux', 'Esmaltec', 'Imbera', 'Itatiaia', 'Midea', 'Multilaser', 'Philco', 'Wanke'];
+  const brutas = [], tk = [];
+  for (let i = 0; i < 260; i++) {
+    const sk = pick(skus.map(x => [x, x[2]])), m = pick(mot), dias = Math.floor(rnd() * 150), dR = addDias(hoje0(), -dias), venda = String(2000019000000000 + Math.floor(rnd() * 999999999));
+    const acao = dias < 12 && rnd() < .5 ? 'Em Mediação' : pick([['Impacto Removido', 45], ['Revisão Recusada', 25], ['Não Solicitada', 30]]);
+    brutas.push({ venda, dataRecl: fData(dR), tempo: dias < 60 ? 'Válido' : 'Expirado', produto: sk[1], motivo: m, acao, chamado: acao === 'Não Solicitada' ? 'Ñ Aplica' : String(487000000 + i),
+      comentario: com[m] ? com[m][Math.floor(rnd() * com[m].length)] : '', pedido: venda, sku: sk[0], transportadora: pick(trans), uf: 'SP' });
+    if (rnd() < .4) tk.push({ numero: String(99900000 + i), status: 'Em andamento', pedido: venda });
+  }
+  st.tickets = indexarTickets(tk);
+  st.rows = prepararLinhas(brutas);
+  render();
+}
+
+carregar();
+</script>
+</body>
+</html>
