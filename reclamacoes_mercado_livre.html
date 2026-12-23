@@ -231,6 +231,13 @@ const fData = ms => new Date(ms).toLocaleDateString('pt-BR');
 const acaoEh = (r, a) => norm(r.acao) === a;
 // Pedido impactando: Tempo de Impacto = Válido e Ação Tomada ≠ Impacto Removido
 const ehImpacto = r => norm(r.tempo) === 'valido' && !acaoEh(r, 'impacto removido');
+/* Pedido repetido (várias reclamações) conta 1 vez só: identificado pelo Nº Venda (se vazio, coluna Pedido).
+   Vendas diferentes do mesmo carrinho (mesmo "Pedido") contam separadas. */
+const chavePed = r => norm(r.venda) || norm(r.pedido) || '#linha' + r.linha;
+const qtdPedidos = rows => new Set(rows.map(chavePed)).size;
+/* em "Apenas Afetando a Reputação" as contagens são de pedidos únicos; em "Todas", de reclamações */
+const contar = rows => st.modo === 'impacto' ? qtdPedidos(rows) : rows.length;
+const uni = () => st.modo === 'impacto' ? 'pedidos' : 'reclamações';
 function clsAcao(a) { const n = norm(a); return n === 'em mediacao' ? 'med' : n === 'revisao recusada' ? 'rec' : n === 'impacto removido' ? 'rem' : ''; }
 
 function detectarMarca(produto) {
@@ -295,7 +302,7 @@ function linhas(p, o) {
 function agrupar(rows, fn) {
   const m = new Map();
   rows.forEach(r => { const k = fn(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
-  return [...m.entries()].map(([key, rs]) => ({ key, rows: rs, n: rs.length }))
+  return [...m.entries()].map(([key, rs]) => ({ key, rows: rs, n: contar(rs) }))
     .sort((a, b) => b.n - a.n || String(a.key).localeCompare(String(b.key), 'pt-BR', { numeric: true }));
 }
 const produtoDe = rows => (agrupar(rows, r => r.produto)[0] || {}).key || '';
@@ -352,18 +359,22 @@ function render() {
 }
 
 /* ---------------- KPIs ---------------- */
+/* indicadores contam PEDIDOS únicos: um pedido com várias reclamações conta 1 vez */
 function calcKpi(p) {
   const P = st.rows.filter(r => dentro(r, p));
-  const u = st.modo === 'impacto' ? P.filter(r => r.valido) : P; // base das %: Válidos (ou todas, na chave "Todas")
-  return { u: u.length, imp: P.filter(r => r.impacto).length,
-    med: u.filter(r => acaoEh(r, 'em mediacao')).length, rec: u.filter(r => acaoEh(r, 'revisao recusada')).length, rem: u.filter(r => acaoEh(r, 'impacto removido')).length };
+  const u = st.modo === 'impacto' ? P.filter(r => r.valido) : P; // base das %: pedidos Válidos (ou todos, na chave "Todas")
+  const imp = P.filter(r => r.impacto), kImp = new Set(imp.map(chavePed));
+  // "Impacto removido" só conta o pedido que não tem mais nenhuma reclamação impactando
+  return { u: qtdPedidos(u), imp: kImp.size,
+    med: qtdPedidos(u.filter(r => acaoEh(r, 'em mediacao'))), rec: qtdPedidos(u.filter(r => acaoEh(r, 'revisao recusada'))),
+    rem: qtdPedidos(u.filter(r => acaoEh(r, 'impacto removido') && !kImp.has(chavePed(r)))) };
 }
 function renderKpis(p, pc) {
   const k = calcKpi(p), kc = pc ? calcKpi(pc) : null;
   const ini60 = addDias(hoje0(), -59);
   const u60 = st.rows.filter(r => r.dRecl != null && r.dRecl >= ini60);
-  const i60 = u60.filter(r => r.impacto).length;
-  const base = st.modo === 'impacto' ? 'válidos' : 'reclamações';
+  const i60 = qtdPedidos(u60.filter(r => r.impacto)), n60 = qtdPedidos(u60);
+  const base = st.modo === 'impacto' ? 'pedidos válidos' : 'pedidos';
   const dl = (a, b, bomSubir) => {
     if (!kc) return '';
     const d = a - b;
@@ -373,7 +384,7 @@ function renderKpis(p, pc) {
     <div class="val"><b style="color:${corV}">${n}</b><span>${fPct(pct(n, k.u))}</span>${dl(n, ant, bom)}</div>
     <div class="det">${det || `de <b>${k.u}</b> ${base}`}</div></div>`;
   $('#kpis').innerHTML =
-    card('Pedidos afetando a reputação', 'var(--vermelho)', k.imp, kc && kc.imp, false, `de <b>${k.u}</b> ${base} · últimos 60 dias: <b>${fPct(pct(i60, u60.length))}</b> (${i60}/${u60.length})`) +
+    card('Pedidos afetando a reputação', 'var(--vermelho)', k.imp, kc && kc.imp, false, `de <b>${k.u}</b> ${base} · últimos 60 dias: <b>${fPct(pct(i60, n60))}</b> (${i60}/${n60})`) +
     card('Em mediação', 'var(--ambar)', k.med, kc && kc.med, false) +
     card('Revisão recusada', 'var(--rosa)', k.rec, kc && kc.rec, false) +
     card('Impacto removido', 'var(--verde)', k.rem, kc && kc.rem, true);
@@ -472,24 +483,24 @@ const txtModo = () => st.modo === 'impacto' ? 'afetando a reputação' : 'no tot
 const ehAvaria = r => /avaria|embalagem estava danificada/.test(norm(r.motivo));
 
 function resumoTr(grupos, mapAnt, pc) {
-  const rows = grupos.flatMap(g => g.rows), tot = rows.length;
+  const rows = grupos.flatMap(g => g.rows), tot = contar(rows);
   if (!tot) return '';
   const l = grupos[0], m = principal(l.rows, r => r.motivo), s = principal(l.rows, r => r.sku);
   const av = rows.filter(ehAvaria), tAv = principal(av, r => r.transportadora), sAv = principal(av.filter(r => r.transportadora === tAv.key), r => r.sku);
   return caixaResumo([
-    `<b>${tot}</b> reclamações ${txtModo()}, distribuídas entre <b>${grupos.length}</b> transportadoras.`,
+    `<b>${tot}</b> ${uni()} ${txtModo()}, distribuídas entre <b>${grupos.length}</b> transportadoras.`,
     `<b>${esc(l.key)}</b> lidera com <b>${l.n}</b> (${fPct(pct(l.n, tot))}). Principal motivo: <b>${esc(m.key)}</b> (${m.n}); SKU mais reclamado: <b>${esc(s.key)}</b> (${s.n}).`,
-    av.length ? `Avarias somam <b>${av.length}</b> (${fPct(pct(av.length, tot))}). Quem mais avaria é <b>${esc(tAv.key)}</b> (${tAv.n}), principalmente o SKU <b>${esc(sAv.key)}</b> (${sAv.n}).` : '',
+    av.length ? `Avarias somam <b>${contar(av)}</b> (${fPct(pct(contar(av), tot))}). Quem mais avaria é <b>${esc(tAv.key)}</b> (${tAv.n}), principalmente o SKU <b>${esc(sAv.key)}</b> (${sAv.n}).` : '',
     ...linhasComp(grupos, mapAnt, pc, 'Transportadora')
   ]);
 }
 function resumoSku(grupos, mapAnt, pc) {
-  const rows = grupos.flatMap(g => g.rows), tot = rows.length;
+  const rows = grupos.flatMap(g => g.rows), tot = contar(rows);
   if (!tot) return '';
   const l = grupos[0], m = principal(l.rows, r => r.motivo), t = principal(l.rows, r => r.transportadora);
   const top3 = grupos.slice(0, 3).reduce((s, g) => s + g.n, 0), mc = principal(rows, r => r.marca);
   return caixaResumo([
-    `<b>${tot}</b> reclamações ${txtModo()} em <b>${grupos.length}</b> SKUs${st.marca ? ` da marca <b>${esc(st.marca)}</b>` : ''}.`,
+    `<b>${tot}</b> ${uni()} ${txtModo()} em <b>${grupos.length}</b> SKUs${st.marca ? ` da marca <b>${esc(st.marca)}</b>` : ''}.`,
     `<b>${esc(l.key)}</b> (${esc(produtoDe(l.rows))}) lidera com <b>${l.n}</b> (${fPct(pct(l.n, tot))}). Principal motivo: <b>${esc(m.key)}</b> (${m.n}); principal transportadora: <b>${esc(t.key)}</b> (${t.n}).`,
     grupos.length > 3 ? `Os 3 SKUs com mais reclamações concentram <b>${fPct(pct(top3, tot))}</b> do total.` : '',
     !st.marca ? `Marca com mais reclamações: <b>${esc(mc.key)}</b> — ${mc.n} (${fPct(pct(mc.n, tot))}).` : '',
@@ -497,23 +508,25 @@ function resumoSku(grupos, mapAnt, pc) {
   ]);
 }
 function resumoMo(grupos, mapAnt, pc) {
-  const rows = grupos.flatMap(g => g.rows), tot = rows.length;
+  const rows = grupos.flatMap(g => g.rows), tot = contar(rows);
   if (!tot) return '';
   const l = grupos[0], s = principal(l.rows, r => r.sku), t = principal(l.rows, r => r.transportadora);
   return caixaResumo([
-    `<b>${grupos.length}</b> motivos diferentes em <b>${tot}</b> reclamações ${txtModo()}.`,
+    `<b>${grupos.length}</b> motivos diferentes em <b>${tot}</b> ${uni()} ${txtModo()}.`,
     `<b>${esc(l.key)}</b> é o principal motivo: <b>${l.n}</b> (${fPct(pct(l.n, tot))}), concentrado no SKU <b>${esc(s.key)}</b> (${s.n} · ${esc(produtoDe(l.rows.filter(r => r.sku === s.key)))}) e na transportadora <b>${esc(t.key)}</b> (${t.n}).`,
     grupos[1] ? `Em seguida: <b>${esc(grupos[1].key)}</b> (${grupos[1].n} · ${fPct(pct(grupos[1].n, tot))})${grupos[2] ? ` e <b>${esc(grupos[2].key)}</b> (${grupos[2].n} · ${fPct(pct(grupos[2].n, tot))})` : ''}.` : '',
     ...linhasComp(grupos, mapAnt, pc, 'Motivo')
   ]);
 }
-function resumoPed(rows) {
-  if (!rows.length) return '';
-  const med = rows.filter(r => acaoEh(r, 'em mediacao')).length, rec = rows.filter(r => acaoEh(r, 'revisao recusada')).length;
-  const nao = rows.filter(r => acaoEh(r, 'nao solicitada')).length, tk = rows.filter(r => r.ticket).length;
+function resumoPed(peds) {
+  if (!peds.length) return '';
+  const rows = peds.flatMap(p => p.rows);
+  const tem = a => qtdPedidos(rows.filter(r => acaoEh(r, a)));
+  const tk = peds.filter(p => p.rows.some(r => r.ticket)).length, rep = peds.filter(p => p.rows.length > 1).length;
   const s = principal(rows, r => r.sku), m = principal(rows, r => r.motivo);
   return caixaResumo([
-    `<b>${rows.length}</b> pedidos afetando a reputação: <b>${med}</b> em mediação, <b>${rec}</b> com revisão recusada e <b>${nao}</b> sem revisão solicitada.`,
+    `<b>${peds.length}</b> pedidos afetando a reputação: <b>${tem('em mediacao')}</b> em mediação, <b>${tem('revisao recusada')}</b> com revisão recusada e <b>${tem('nao solicitada')}</b> sem revisão solicitada.`,
+    rep ? `<b>${rep}</b> ${rep > 1 ? 'pedidos têm' : 'pedido tem'} mais de uma reclamação impactando e ${rep > 1 ? 'contam' : 'conta'} só 1 vez.` : '',
     `Motivo mais comum: <b>${esc(m.key)}</b> (${m.n}); SKU mais presente: <b>${esc(s.key)}</b> (${s.n}).`,
     `<b>${tk}</b> desses pedidos têm ticket no Octadesk (🦑).`
   ]);
@@ -550,7 +563,7 @@ function renderTr(p, pc) {
       chips: [{ titulo: 'Ranking dos Motivos', fn: r => r.motivo, cor: true }, { titulo: 'SKUs', fn: r => r.sku }] }) +
     resumoTr(grupos, ant, pc);
   grafico('g1', { type: 'bar',
-    data: { labels: grupos.map(g => g.key), datasets: [{ label: 'Reclamações', data: grupos.map(g => g.n), backgroundColor: LARANJA, borderRadius: 4, maxBarThickness: 140 }] },
+    data: { labels: grupos.map(g => g.key), datasets: [{ label: st.modo === 'impacto' ? 'Pedidos' : 'Reclamações', data: grupos.map(g => g.n), backgroundColor: LARANJA, borderRadius: 4, maxBarThickness: 140 }] },
     options: { maintainAspectRatio: false, layout: { padding: { top: 20 } }, onHover: hover, onClick: (e, el) => el.length && irPara(grupos[el[0].index].key),
       scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } } });
 }
@@ -570,7 +583,7 @@ function renderSku(p, pc) {
       chips: [{ titulo: 'Motivos', fn: r => r.motivo, cor: true }] }) +
     resumoSku(grupos, ant, pc);
   grafico('g1', { type: 'bar',
-    data: { labels: top.map(g => corta(g.key + ' - ' + produtoDe(g.rows), 42)), datasets: [{ label: 'Reclamações', data: top.map(g => g.n), backgroundColor: LARANJA, borderRadius: 4, barPercentage: .8 }] },
+    data: { labels: top.map(g => corta(g.key + ' - ' + produtoDe(g.rows), 42)), datasets: [{ label: st.modo === 'impacto' ? 'Pedidos' : 'Reclamações', data: top.map(g => g.n), backgroundColor: LARANJA, borderRadius: 4, barPercentage: .8 }] },
     options: { indexAxis: 'y', maintainAspectRatio: false, layout: { padding: { right: 24 } }, onHover: hover, onClick: (e, el) => el.length && irPara(top[el[0].index].key),
       scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
       plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => top[it[0].dataIndex].key + ' - ' + produtoDe(top[it[0].dataIndex].rows) } } } } });
@@ -598,18 +611,24 @@ function renderMo(p, pc) {
 function renderPed(p) {
   const termos = st.busca.ped ? norm(st.busca.ped).split(' ') : [];
   const rows = st.rows.filter(r => r.impacto && dentro(r, p) && termos.every(t => r._b.includes(t))).sort((a, b) => (b.dRecl || 0) - (a.dRecl || 0));
+  // uma linha por pedido: as reclamações impactando do mesmo pedido ficam juntas na mesma linha
+  const mp = new Map();
+  rows.forEach(r => { const k = chavePed(r); if (!mp.has(k)) mp.set(k, { r0: r, rows: [] }); mp.get(k).rows.push(r); });
+  const peds = [...mp.values()];
+  const uniq = (rs, fn) => [...new Set(rs.map(fn).filter(Boolean))];
+  const varios = (rs, fn) => uniq(rs, fn).map(v => `<div>${v}</div>`).join('');
   $('#conteudo').innerHTML =
-    barraBusca('ped', 'Pesquisar nº da venda, SKU, produto, motivo, transportadora, comentário...', '', `${rows.length} pedidos impactando`) +
-    (!rows.length ? '<div class="card"><div class="vazio">Nenhum pedido impactando com os filtros atuais.</div></div>' :
+    barraBusca('ped', 'Pesquisar nº da venda, SKU, produto, motivo, transportadora, comentário...', '', `${peds.length} pedidos impactando`) +
+    (!peds.length ? '<div class="card"><div class="vazio">Nenhum pedido impactando com os filtros atuais.</div></div>' :
     `<div class="card tab"><table><thead><tr><th>Data recl.</th><th>Pedido</th><th>SKU</th><th>Produto</th><th>Motivo</th><th>Comentário</th><th>Ação tomada</th><th>Transportadora</th></tr></thead><tbody>
-    ${rows.map(r => `<tr>
-      <td style="white-space:nowrap">${esc(r.dataRecl)}</td>
-      <td class="venda" style="white-space:nowrap"><a href="${esc(linkPedido(r))}" target="_blank" rel="noopener" title="Abrir pedido no Mercado Livre">${esc(nPedido(r))}</a>${lula(r)}</td>
-      <td><b>${esc(r.sku)}</b></td><td><div class="prod">${esc(r.produto)}</div></td><td>${esc(r.motivo)}</td>
-      <td style="min-width:220px">${esc(r.comentario) || '<span class="mut">—</span>'}</td>
-      <td><span class="acao ${clsAcao(r.acao)}">${esc(r.acao)}</span>${r.chamado && !/aplica/i.test(r.chamado) ? `<div class="mut">${esc(r.chamado)}</div>` : ''}</td>
-      <td>${esc(r.transportadora)}</td></tr>`).join('')}</tbody></table></div>`) +
-    resumoPed(rows);
+    ${peds.map(({ r0: r, rows: rs }) => `<tr>
+      <td style="white-space:nowrap">${varios(rs, x => esc(x.dataRecl))}</td>
+      <td class="venda" style="white-space:nowrap"><a href="${esc(linkPedido(r))}" target="_blank" rel="noopener" title="Abrir pedido no Mercado Livre">${esc(nPedido(r))}</a>${lula(rs.find(x => x.ticket) || r)}${rs.length > 1 ? `<div class="mut">${rs.length} reclamações · conta 1</div>` : ''}</td>
+      <td>${varios(rs, x => `<b>${esc(x.sku)}</b>`)}</td><td>${varios(rs, x => `<div class="prod">${esc(x.produto)}</div>`)}</td><td>${varios(rs, x => esc(x.motivo))}</td>
+      <td style="min-width:220px">${varios(rs, x => esc(x.comentario)) || '<span class="mut">—</span>'}</td>
+      <td>${varios(rs, x => `<span class="acao ${clsAcao(x.acao)}">${esc(x.acao)}</span>${x.chamado && !/aplica/i.test(x.chamado) ? `<div class="mut">${esc(x.chamado)}</div>` : ''}`)}</td>
+      <td>${varios(rs, x => esc(x.transportadora))}</td></tr>`).join('')}</tbody></table></div>`) +
+    resumoPed(peds);
 }
 
 /* ---------------- eventos ---------------- */
