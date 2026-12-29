@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reivindicação A a Z · Sanbox</title>
+<link rel="icon" href="assets/logo-sanbox.png">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --laranja:#f28c0f; --laranja-esc:#c96f00; --laranja-claro:#fff4e6; --preto:#141414;
+    --bg:#f5f3ef; --card:#fff; --borda:#ebe6de; --texto:#1b1b1b; --sub:#6b6b6b;
+    --vermelho:#dc2626; --ambar:#d97706; --rosa:#be123c; --verde:#16a34a; --azul:#1d5fbf;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--texto);min-height:100vh}
+  select,input,button{font-family:inherit}
+  .wrap{max-width:1600px;margin:0 auto;padding:18px 24px 50px}
+
+  /* ---------- cabeçalho ---------- */
+  .cab{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .voltar{text-decoration:none;color:var(--sub);font-size:13px;padding:6px 11px;border:1px solid var(--borda);border-radius:999px}
+  .voltar:hover{background:var(--laranja-claro)}
+  .logo{height:34px}
+  .cab h1{font-size:21px;font-weight:800}
+  .controles{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .controles select,.controles input{padding:8px 12px;border:1px solid #d9d2c7;border-radius:8px;background:#fff;font-size:14px}
+  .toggle{display:inline-flex;background:#f1ede7;border-radius:10px;padding:3px}
+  .toggle button{border:0;background:none;padding:7px 14px;border-radius:8px;font-size:14px;color:var(--sub);cursor:pointer}
+  .toggle button.ativo{background:#fff;color:var(--laranja-esc);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .datas{display:none;gap:6px;align-items:center;font-size:13px;color:var(--sub)}
+  .datas.on{display:flex}
+  .icone{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:14px}
+  .icone:hover{background:var(--laranja-claro)}
+  .icone:disabled{opacity:.5;cursor:wait}
+  .aviso{margin-top:10px;background:var(--laranja-claro);border:1px solid #f5c27e;color:#7a4300;border-radius:10px;padding:8px 14px;font-size:13px;display:none}
+
+  /* ---------- KPIs ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:14px}
+  @media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:16px 18px}
+  .kpi .rot{font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.6px;text-transform:uppercase}
+  .kpi .val{margin-top:8px;display:flex;align-items:baseline;gap:8px}
+  .kpi .val b{font-size:30px;font-weight:800;line-height:1}
+  .kpi .val span{font-size:15px;font-weight:700;color:var(--sub)}
+  .kpi .det{margin-top:6px;font-size:12px;color:var(--sub)}
+  .kpi .det b{color:var(--texto)}
+  .dl,.kpi .val .dl{font-size:12px;font-weight:700;margin-left:4px}
+  .dl.ruim,.kpi .val .dl.ruim{color:var(--vermelho)} .dl.bom,.kpi .val .dl.bom{color:var(--verde)} .dl.igual{color:var(--sub)}
+
+  /* ---------- abas ---------- */
+  .abas{display:flex;gap:6px;margin-top:18px;padding-bottom:12px;border-bottom:1px solid var(--borda);flex-wrap:wrap}
+  .aba{border:0;background:none;padding:9px 16px;border-radius:8px;font-size:15px;color:#555;cursor:pointer}
+  .aba:hover{background:#ece7df}
+  .aba.ativa{background:var(--laranja);color:#fff;font-weight:700}
+
+  .card{background:var(--card);border:1px solid var(--borda);border-radius:14px;margin-top:16px}
+  .card-graf{padding:18px 20px}
+  .card-graf h3{font-size:18px;font-weight:800;margin-bottom:8px}
+  .graf{position:relative}
+
+  .barra{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+  .busca{flex:1;min-width:260px;position:relative}
+  .busca input{width:100%;padding:10px 14px 10px 36px;border:1px solid var(--borda);border-radius:10px;font-size:14px;background:#fff}
+  .busca input:focus{outline:2px solid #f8cf95;border-color:var(--laranja)}
+  .busca::before{content:"🔍";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.55}
+  .barra select{padding:10px 12px;border:1px solid var(--borda);border-radius:10px;background:#fff;font-size:14px}
+  .contagem{font-size:13px;color:var(--sub)}
+
+  /* ---------- tabela ---------- */
+  .tab{overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;padding:14px 16px;font-size:12px;font-weight:700;color:#444;text-transform:uppercase;background:#fbfaf7;border-bottom:1px solid var(--borda);white-space:nowrap}
+  td{padding:14px 16px;border-bottom:1px solid #f0ece6;vertical-align:middle}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:#fffcf7}
+  tr.destaque{background:#fff4e6 !important;transition:background 1.5s}
+  .nome{font-weight:700;min-width:150px;display:inline-block}
+  .qtd{display:inline-block;min-width:30px;text-align:center;padding:3px 9px;border-radius:999px;background:#efe9e0;font-weight:700;font-size:13px}
+  .marca{display:inline-block;padding:3px 10px;border-radius:999px;background:#f1ede7;font-size:12px;font-weight:700;text-transform:uppercase;white-space:nowrap}
+  .prod{min-width:240px;max-width:420px;color:#333}
+  .comp{white-space:nowrap;color:var(--sub)}
+  .nq{white-space:nowrap}
+  .anot{min-width:300px;max-width:640px;line-height:1.45;color:#333}
+  .mut{color:var(--sub);font-size:12px}
+  .vazio{padding:40px;text-align:center;color:var(--sub)}
+
+  /* ---------- padrão de acessibilidade ---------- */
+  .ped{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .ped>a:first-child,.ped>b{color:var(--azul);font-weight:700;text-decoration:none}
+  .ped>a:first-child:hover{text-decoration:underline}
+  .lula{text-decoration:none;font-size:15px;line-height:1}
+  .ve{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#e7f6ea;color:#166534;font-size:11px;font-weight:800;text-decoration:none}
+  .ve:hover{background:var(--verde);color:#fff}
+  .cli{color:var(--texto);font-weight:600;text-decoration:none;border-bottom:1px dashed #cbbfae}
+  .cli:hover{color:var(--laranja-esc);border-color:var(--laranja)}
+  .semlink{font-weight:600}
+  .nf{border:1px solid var(--borda);background:#fbfaf7;border-radius:6px;padding:3px 9px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .nf:hover{background:var(--laranja-claro);border-color:#f3c88f}
+
+  /* etiquetas de situação */
+  .tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#eef0f3;color:#475467;text-decoration:none}
+  .tag.verde{background:#e7f6ea;color:#166534} .tag.verm{background:#fdecec;color:#b42318}
+  .tag.amb{background:#fff4d6;color:#7a5200} .tag.azul{background:#e8f0fd;color:#1a4f9f}
+  a.tag:hover{box-shadow:0 0 0 2px currentColor}
+
+  /* ---------- organizacional ---------- */
+  .org{display:grid;gap:12px;margin-top:16px}
+  .org-item{background:var(--card);border:1px solid var(--borda);border-left:5px solid #cfd4dc;border-radius:14px;overflow:hidden}
+  .org-item.verde{border-left-color:var(--verde)} .org-item.verm{border-left-color:var(--vermelho)} .org-item.amb{border-left-color:#eab308}
+  .org-topo{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:12px 18px;background:#fbfaf7;border-bottom:1px solid var(--borda);font-size:14px}
+  .org-topo .fim{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .org-corpo{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1.15fr);font-size:14px}
+  .org-bloco{padding:14px 18px;display:grid;gap:12px;align-content:start}
+  .org-bloco+.org-bloco{border-left:1px solid #f0ece6}
+  .org-bloco.dois{grid-template-columns:1fr 1fr}
+  @media (max-width:950px){.org-corpo{grid-template-columns:1fr}.org-bloco+.org-bloco{border-left:0;border-top:1px solid #f0ece6}}
+  .campo .r{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--sub);margin-bottom:4px}
+  .campo .v{line-height:1.45;overflow-wrap:anywhere}
+
+  /* ---------- chips e comentários ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:6px;min-width:280px;max-width:470px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #f3c88f;background:#fffaf3;color:#8a4b00;padding:3px 4px 3px 9px;border-radius:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+  .chip b{background:#efe2cf;color:#3d2600;border-radius:4px;padding:0 6px;font-size:12px}
+  .chip:hover{border-color:var(--laranja)}
+  .chip.on{background:var(--laranja);border-color:var(--laranja);color:#fff}
+  .chip.on b{background:#fff;color:var(--laranja-esc)}
+  .coms{min-width:320px;max-width:520px;max-height:136px;overflow:auto;display:flex;flex-direction:column;gap:5px;padding-right:4px}
+  .com{background:#fafafa;border-left:3px solid var(--laranja);border-radius:4px;font-size:13px;line-height:1.35;flex-shrink:0}
+  .com-linha{display:flex;align-items:center;gap:6px;padding:6px 10px;cursor:pointer;color:#333}
+  .com-linha:hover,.com.ab .com-linha{background:var(--laranja-claro)}
+  .com .ic{opacity:.5}
+  .com .tx{flex:1}
+  .com .nx{background:#efe2cf;color:#3d2600;border-radius:4px;padding:0 6px;font-size:11px;font-weight:700}
+  .com .seta{color:var(--sub);font-size:11px}
+  .peds{padding:4px 10px 8px 28px;display:flex;flex-direction:column;gap:4px}
+  .peds>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
+  .filtrado{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;border:1px solid #f3c88f;background:var(--laranja-claro);color:#8a4b00;font-weight:700;font-size:12px;padding:3px 9px;border-radius:6px;cursor:pointer}
+
+  /* modal / toast / carregando */
+  .fundo{position:fixed;inset:0;background:rgba(20,20,20,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .fundo.aberto{display:flex}
+  .modal{background:#fff;border-radius:16px;width:100%;max-width:460px;overflow:hidden}
+  .modal-topo{padding:16px 20px;background:var(--preto);color:#fff;border-bottom:3px solid var(--laranja)}
+  .modal-topo p{font-size:13px;color:#ccc;margin-top:4px}
+  .modal-corpo{padding:18px 20px}
+  .modal-corpo input{width:100%;padding:10px 12px;border:1px solid var(--borda);border-radius:10px;font-size:14px}
+  .modal-rodape{padding:12px 20px;display:flex;justify-content:flex-end;background:#fbfaf7;border-top:1px solid var(--borda)}
+  .btn{border:0;background:var(--laranja);color:#fff;font-weight:700;padding:9px 16px;border-radius:10px;cursor:pointer}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--preto);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;transition:.3s;z-index:200}
+  #toast.mostrar{transform:translateX(-50%) translateY(0)}
+  #toast.erro{background:#b91c1c}
+  .carregando{grid-column:1/-1;padding:40px;text-align:center;color:var(--sub)}
+  .spin{width:30px;height:30px;border:4px solid #f3e3cc;border-top-color:var(--laranja);border-radius:50%;margin:0 auto 10px;animation:gira 1s linear infinite}
+  @keyframes gira{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="cab">
+    <a class="voltar" href="index.html">← Início</a>
+    <img class="logo" src="assets/logo-sanbox.png" alt="Sanbox" onerror="this.remove()">
+    <h1>Reivindicação A a Z</h1>
+    <div class="controles">
+      <select id="periodo" title="Período (pela data do A-Z)">
+        <option value="tudo">Todo o Período</option>
+        <option value="7">Últimos 7 dias</option>
+        <option value="15">Últimos 15 dias</option>
+        <option value="20">Últimos 20 dias</option>
+        <option value="30">Últimos 30 dias</option>
+        <option value="custom">Período específico…</option>
+      </select>
+      <span class="datas" id="datas"><input type="date" id="de"> até <input type="date" id="ate"></span>
+      <select id="comp" title="Comparativo">
+        <option value="nenhum">Sem Comparativo</option>
+        <option value="anterior">Comparar com período anterior</option>
+        <option value="custom">Comparar com período específico…</option>
+      </select>
+      <span class="datas" id="cdatas"><input type="date" id="cde"> até <input type="date" id="cate"></span>
+      <div class="toggle" id="toggle">
+        <button data-modo="impacto">Afetando</button>
+        <button data-modo="todos">Todas as Reivindicações</button>
+      </div>
+      <button class="icone" id="btnAtualizar" title="Recarregar dados">⟳</button>
+      <button class="icone" id="btnChave" title="Chave de acesso">🔑</button>
+    </div>
+  </div>
+  <div class="aviso" id="aviso"></div>
+
+  <div class="kpis" id="kpis"><div class="carregando"><div class="spin"></div>Carregando dados da planilha...</div></div>
+
+  <nav class="abas">
+    <button class="aba" data-aba="lista">Listagem de A-Z</button>
+    <button class="aba" data-aba="fin">Financeiro</button>
+    <button class="aba" data-aba="org">Organizacional</button>
+    <button class="aba" data-aba="tr">Transportadoras</button>
+    <button class="aba" data-aba="sku">Produtos / SKUs</button>
+  </nav>
+
+  <div id="conteudo"></div>
+</div>
+
+<div class="fundo" id="modalChave">
+  <div class="modal">
+    <div class="modal-topo"><h3>Chave de acesso</h3><p>É a mesma chave da página Reclamações Mercado Livre. Fica salva só neste navegador.</p></div>
+    <div class="modal-corpo"><input id="inChave" type="password" autocomplete="off"></div>
+    <div class="modal-rodape"><button class="btn" id="salvarChave">Salvar e carregar</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ======================================================================
+   CONFIGURAÇÃO — URL do App da Web (projeto "API Reclamações ML (Controle de Reputação)")
+   ====================================================================== */
+const API_REPUTACAO = 'https://script.google.com/macros/s/AKfycbzzqkmmDEavsWNNl3_qdHsNSbb622F2_kds_uQL1hEdo_HLYrxVHU2DrBsmSv6PtFyX/exec';
+const LARANJA = '#f28c0f';
+
+const st = {
+  rows: [], carregado: false,
+  modo: 'impacto', periodo: 'tudo', de: '', ate: '', comp: 'nenhum', cde: '', cate: '',
+  aba: 'lista', busca: { lista: '', fin: '', org: '', tr: '', sku: '' }, marca: '', filtro: {}, comAberto: new Set()
+};
+const charts = {};
+
+/* ---------------- utilidades ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const chave = () => localStorage.getItem('sanbox_api_key') || '';
+const pct = (a, b) => b ? a / b * 100 : 0;
+const fPct = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+const TRACO = '<span class="mut">—</span>';
+function toast(msg, erro) {
+  const t = $('#toast'); t.textContent = msg; t.className = (erro ? 'erro ' : '') + 'mostrar';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.className = erro ? 'erro' : '', 3500);
+}
+
+/* datas */
+function parseData(s) {
+  const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (!m) return null;
+  return new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1]).getTime();
+}
+function hoje0() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function addDias(ms, n) { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); }
+function isoMs(v) { if (!v) return null; const [a, m, d] = v.split('-').map(Number); return new Date(a, m - 1, d).getTime(); }
+const fData = ms => new Date(ms).toLocaleDateString('pt-BR');
+
+/* ---------------- regras ---------------- */
+// Afetando: Tempo de Impacto = Válido e Impacto ≠ Impacto Removido
+const ehImpacto = r => norm(r.tempo) === 'valido' && norm(r.impacto) !== 'impacto removido';
+const ehRemovido = r => norm(r.impacto) === 'impacto removido';
+const ehMantido = r => norm(r.impacto) === 'mantido';
+const ehRepasse = r => norm(r.valor).startsWith('repasse liberado');
+const ehComprador = r => norm(r.valor) === 'com o comprador';
+
+/* junta grafias do mesmo valor ("produto Avariado" = "Produto Avariado") */
+function canonizar(rows, campo, vazio) {
+  const cont = {};
+  rows.forEach(r => { const v = String(r[campo] || '').replace(/\s+/g, ' ').trim(), k = norm(v); if (!k || k === '-') return; (cont[k] = cont[k] || {})[v] = (cont[k][v] || 0) + 1; });
+  const nome = {};
+  Object.keys(cont).forEach(k => nome[k] = Object.entries(cont[k]).sort((a, b) => b[1] - a[1])[0][0]);
+  rows.forEach(r => { const k = norm(r[campo]); r[campo] = k && k !== '-' ? nome[k] : vazio; });
+}
+/* Coluna Tickets: "Atualizado em 28/12/2026 (Pendente) - Solicitação de Devolução" */
+function lerTicket(txt) {
+  const m = String(txt || '').match(/^\s*(.*?\d{1,2}\/\d{1,2}\/\d{2,4})\s*\(([^)]+)\)\s*(?:-\s*(.*))?$/);
+  return m ? { quando: m[1].trim(), situacao: m[2].trim(), lista: (m[3] || '').trim() } : { quando: String(txt || '').trim(), situacao: '', lista: '' };
+}
+function prepararLinhas(brutas) {
+  const rows = brutas.map(b => Object.assign({}, b, {
+    dAZ: parseData(b.dataAZ), sku: String(b.sku || '').trim() || 'Sem SKU',
+    comentario: norm(b.comentario) === 'sem comentario' ? '' : String(b.comentario || '').trim(),
+    marca: b.marca && b.marca !== '(Sem marca)' ? b.marca : 'Sem marca', tk: lerTicket(b.tickets)
+  }));
+  canonizar(rows, 'motivo', 'Sem motivo');
+  canonizar(rows, 'transportadora', 'Sem transportadora');
+  canonizar(rows, 'impacto', 'Não informado');
+  canonizar(rows, 'valor', 'Não informado');
+  rows.forEach(r => {
+    r.valido = norm(r.tempo) === 'valido';
+    r.afeta = ehImpacto(r);
+    r._b = norm([r.pedido, r.comprador, r.nf, r.idTicket, r.sku, r.produto, r.marca, r.motivo, r.comentario, r.anotacao, r.impacto, r.valor, r.transportadora, r.uf, r.dataAZ, r.dataSolicitacao, r.tickets].join(' '));
+  });
+  return rows.sort((a, b) => (b.dAZ || 0) - (a.dAZ || 0) || b.linha - a.linha);
+}
+
+/* ---------------- períodos ---------------- */
+function periodoAtual() {
+  if (st.periodo === 'tudo') return { de: null, ate: null };
+  if (st.periodo === 'custom') return { de: isoMs(st.de), ate: isoMs(st.ate) };
+  return { de: addDias(hoje0(), -(+st.periodo - 1)), ate: hoje0() };
+}
+function periodoComp(p) {
+  if (st.comp === 'anterior' && p.de != null && p.ate != null) {
+    const n = Math.round((p.ate - p.de) / 864e5) + 1;
+    return { de: addDias(p.de, -n), ate: addDias(p.de, -1) };
+  }
+  if (st.comp === 'custom' && (st.cde || st.cate)) return { de: isoMs(st.cde), ate: isoMs(st.cate) };
+  return null;
+}
+function dentro(r, p) {
+  if (p.de == null && p.ate == null) return true;
+  if (r.dAZ == null) return false;
+  return (p.de == null || r.dAZ >= p.de) && (p.ate == null || r.dAZ <= p.ate);
+}
+const txtPer = p => (p.de != null ? fData(p.de) : 'início') + ' a ' + (p.ate != null ? fData(p.ate) : 'hoje');
+
+/* linhas do período + chave Afetando/Todas (+ marca + busca) */
+function linhas(p, o) {
+  o = o || {};
+  const termos = o.busca ? norm(o.busca).split(' ') : [];
+  return st.rows.filter(r => dentro(r, p) && (st.modo === 'todos' || r.afeta)
+    && (!o.marca || r.marca === o.marca) && termos.every(t => r._b.includes(t)));
+}
+function agrupar(rows, fn) {
+  const m = new Map();
+  rows.forEach(r => { const k = fn(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  return [...m.entries()].map(([key, rs]) => ({ key, rows: rs, n: rs.length }))
+    .sort((a, b) => b.n - a.n || String(a.key).localeCompare(String(b.key), 'pt-BR', { numeric: true }));
+}
+const produtoDe = rows => (agrupar(rows, r => r.produto)[0] || {}).key || '';
+
+/* ---------------- API ---------------- */
+async function carregar() {
+  if (!chave()) { $('#kpis').innerHTML = '<div class="carregando">🔑 Informe a chave de acesso para carregar os dados.</div>'; abrirModal(); return; }
+  $('#btnAtualizar').disabled = true;
+  try {
+    const res = await fetch(API_REPUTACAO, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: chave(), action: 'getAZ' }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Erro desconhecido');
+    st.rows = prepararLinhas(j.rows || []);
+    st.carregado = true;
+    st.faltando = j.faltando || [];
+    $('#btnAtualizar').title = (j.ultimaAtualizacao || '') + ' · carregado às ' + new Date(j.atualizadoEm).toLocaleTimeString('pt-BR');
+    render();
+  } catch (e) {
+    if (st.carregado) toast('Não foi possível atualizar: ' + e.message, true);
+    else $('#kpis').innerHTML = `<div class="carregando">⚠️ ${esc(e.message)}</div>`;
+    if (/chave/i.test(e.message)) abrirModal();
+  } finally { $('#btnAtualizar').disabled = false; }
+}
+
+/* ---------------- padrão de acessibilidade (links) ---------------- */
+const LINK = {
+  mensagem: r => `https://sellercentral.amazon.com/messaging/inbox-v3?cc=a5f00be2-f184-4e1e-a835-d1f36d6155b2&fi=search&ss=${encodeURIComponent(r.pedido)}`,
+  transacao: r => `https://sellercentral.amazon.com/payments/event/view?accountType=ALL&orderId=${encodeURIComponent(r.pedido)}&resultsPerPage=10&pageNumber=1`,
+  ticket: r => `https://app.octadesk.com/ticket/edit/${encodeURIComponent(r.idTicket)}`,
+  nfTiny: r => `https://erp.olist.com/notas_fiscais#edit/${encodeURIComponent(r.nfTiny)}`,
+  pedidoTiny: r => `https://erp.olist.com/vendas#edit/${encodeURIComponent(r.idTiny)}`
+};
+const ancora = (url, cls, titulo, html) => `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(titulo)}">${html}</a>`;
+/* Nº do pedido (mensagem Amazon) + ✓ (pedido no Tiny) + 🦑 (ticket no Octadesk) */
+const celPedido = r => `<span class="ped">${ancora(LINK.mensagem(r), '', 'Abrir mensagens com o cliente na Amazon', esc(r.pedido))}${
+  r.idTiny ? ancora(LINK.pedidoTiny(r), 've', 'Abrir pedido no Tiny', '✓') : ''}${
+  r.idTicket ? ancora(LINK.ticket(r), 'lula', `Abrir ticket #${r.idTicket} no Octadesk`, '🦑') : ''}</span>`;
+const celCliente = r => !r.comprador ? TRACO : r.nfTiny ? ancora(LINK.nfTiny(r), 'cli', 'Abrir NF no Tiny', esc(r.comprador)) : `<span class="semlink">${esc(r.comprador)}</span>`;
+const celNF = r => r.nf ? `<button class="nf" data-nf="${esc(r.nf)}" title="Copiar número da NF">${esc(r.nf)} 📋</button>` : TRACO;
+
+const corImpacto = r => ehRemovido(r) ? 'verde' : norm(r.impacto) === 'em analise' ? 'amb' : ehMantido(r) || norm(r.impacto) === 'concedido' ? 'verm' : '';
+const corValor = r => ehRepasse(r) ? 'verde' : ehComprador(r) ? 'verm' : '';
+const corTicket = s => ({ resolvido: 'verde', pendente: 'amb', novo: 'azul', 'em andamento': 'azul' })[norm(s)] || '';
+const tag = (txt, cor) => txt ? `<span class="tag ${cor}">${esc(txt)}</span>` : TRACO;
+const tagValor = r => ancora(LINK.transacao(r), 'tag ' + corValor(r), 'Abrir resumo de transação do pedido na Amazon', esc(r.valor));
+const dataOuNada = s => parseData(s) != null ? esc(s) : `<span class="mut">${esc(s || '—')}</span>`;
+
+/* ---------------- render ---------------- */
+function render() {
+  const p = periodoAtual(), pc = periodoComp(p);
+  document.querySelectorAll('#toggle button').forEach(b => b.classList.toggle('ativo', b.dataset.modo === st.modo));
+  document.querySelectorAll('.aba').forEach(b => b.classList.toggle('ativa', b.dataset.aba === st.aba));
+  $('#datas').classList.toggle('on', st.periodo === 'custom');
+  $('#cdatas').classList.toggle('on', st.comp === 'custom');
+  if (!st.carregado) return;
+  const avisos = [];
+  if (st.faltando && st.faltando.length) avisos.push(`⚠️ Colunas não encontradas na aba A-Z Amazon: <b>${esc(st.faltando.join(', '))}</b>.`);
+  if (st.comp === 'anterior' && !pc) avisos.push('Para comparar com o período anterior, escolha um período (ex.: Últimos 30 dias).');
+  if (pc) avisos.push(`Comparando <b>${txtPer(p)}</b> com <b>${txtPer(pc)}</b>.`);
+  $('#aviso').innerHTML = avisos.join(' &nbsp;·&nbsp; ');
+  $('#aviso').style.display = avisos.length ? 'block' : 'none';
+
+  renderKpis(p, pc);
+  Object.keys(charts).forEach(k => { charts[k].destroy(); delete charts[k]; });
+  ({ lista: renderLista, fin: renderFin, org: renderOrg, tr: renderTr, sku: renderSku })[st.aba](p, pc);
+}
+
+/* ---------------- KPIs ---------------- */
+/* Base: em "Afetando", os A-Zs com Tempo de Impacto Válido; em "Todas", todos os A-Zs.
+   (Se a base fosse só os que afetam, "Impactos removidos" seria sempre 0.) */
+function calcKpi(p) {
+  const u = st.rows.filter(r => dentro(r, p) && (st.modo === 'todos' || r.valido));
+  const n = fn => u.filter(fn).length;
+  return { u: u.length, imp: n(r => r.afeta), rem: n(ehRemovido), rep: n(ehRepasse), com: n(ehComprador), man: n(ehMantido) };
+}
+function renderKpis(p, pc) {
+  const k = calcKpi(p), kc = pc ? calcKpi(pc) : null;
+  const base = st.modo === 'impacto' ? 'A-Zs dentro do Tempo de Impacto' : 'A-Zs';
+  const card = (rot, corV, c, bomSubir) => {
+    let dl = '';
+    if (kc) { const d = k[c] - kc[c]; dl = `<span class="dl ${!d ? 'igual' : (d > 0) === bomSubir ? 'bom' : 'ruim'}" title="Período comparado: ${kc[c]}">${d > 0 ? '▲ +' + d : d < 0 ? '▼ ' + d : '='}</span>`; }
+    return `<div class="kpi"><div class="rot">${rot}</div><div class="val"><b style="color:${corV}">${k[c]}</b><span>${fPct(pct(k[c], k.u))}</span>${dl}</div><div class="det">de <b>${k.u}</b> ${base}</div></div>`;
+  };
+  $('#kpis').innerHTML =
+    card('Impactando', 'var(--vermelho)', 'imp', false) +
+    card('Impactos removidos', 'var(--verde)', 'rem', true) +
+    card('Repasses liberados à Sanbox', 'var(--verde)', 'rep', true) +
+    card('Valores com o comprador', 'var(--ambar)', 'com', false) +
+    card('Mantidos', 'var(--rosa)', 'man', false);
+}
+
+/* ---------------- listas ---------------- */
+function barraBusca(aba, ph, extra, n) {
+  return `<div class="barra"><div class="busca"><input type="search" data-busca="${aba}" placeholder="${ph}" value="${esc(st.busca[aba])}"></div>${extra || ''}<span class="contagem">${n}</span></div>`;
+}
+const VAZIO = '<div class="card"><div class="vazio">Nenhum A-Z com os filtros atuais.</div></div>';
+const qtdAZ = n => n + (n === 1 ? ' A-Z' : ' A-Zs');
+function tabela(rows, cols) {
+  if (!rows.length) return VAZIO;
+  return `<div class="card tab"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${
+    rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] || ''}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ====================== LISTAGEM ====================== */
+function renderLista(p) {
+  const rows = linhas(p, { busca: st.busca.lista });
+  $('#conteudo').innerHTML = barraBusca('lista', 'Pesquisar pedido, comprador, motivo, anotação...', '', qtdAZ(rows.length)) +
+    tabela(rows, [['Pedido', celPedido, 'nq'], ['Comprador', celCliente], ['Motivo do A-Z', r => esc(r.motivo)], ['Data do A-Z', r => dataOuNada(r.dataAZ), 'nq'],
+      ['Anotação', r => r.anotacao ? `<div class="anot">${esc(r.anotacao)}</div>` : TRACO]]);
+}
+
+/* ====================== FINANCEIRO ====================== */
+function renderFin(p) {
+  const rows = linhas(p, { busca: st.busca.fin });
+  $('#conteudo').innerHTML = barraBusca('fin', 'Pesquisar pedido, comprador, situação do valor, motivo...', '', qtdAZ(rows.length)) +
+    tabela(rows, [['Pedido', celPedido, 'nq'], ['Comprador', celCliente], ['Data do A-Z', r => dataOuNada(r.dataAZ), 'nq'], ['Situação do Valor', tagValor], ['Motivo', r => esc(r.motivo)]]);
+}
+
+/* ====================== ORGANIZACIONAL ====================== */
+function renderOrg(p) {
+  const rows = linhas(p, { busca: st.busca.org });
+  const campo = (rot, v) => `<div class="campo"><div class="r">${rot}</div><div class="v">${v}</div></div>`;
+  $('#conteudo').innerHTML = barraBusca('org', 'Pesquisar pedido, comprador, NF, transportadora, impacto, situação do ticket...', '', qtdAZ(rows.length)) +
+    (!rows.length ? VAZIO : `<div class="org">${rows.map(r => `<article class="org-item ${corImpacto(r)}">
+      <div class="org-topo">${celPedido(r)}<span>${celCliente(r)}</span><span class="mut">NF</span>${celNF(r)}
+        <span class="fim"><span class="mut">Impacto</span>${tag(r.impacto, corImpacto(r))}<span class="mut">Valor</span>${tagValor(r)}</span></div>
+      <div class="org-corpo">
+        <div class="org-bloco">${campo('Motivo', `<b>${esc(r.motivo)}</b>`)}${campo('Anotação', r.anotacao ? esc(r.anotacao) : TRACO)}</div>
+        <div class="org-bloco">${campo('Data da Solicitação', dataOuNada(r.dataSolicitacao))}${campo('Transportadora', esc(r.transportadora))}</div>
+        <div class="org-bloco">${campo('Situação do Ticket', tag(r.tk.situacao, corTicket(r.tk.situacao)))}${campo('Última Atualização no Ticket',
+          r.tk.quando ? esc(r.tk.quando) + (r.tk.lista ? `<div class="mut">${esc(r.tk.lista)}</div>` : '') : TRACO)}</div>
+      </div></article>`).join('')}</div>`);
+}
+
+/* ---------------- gráficos ---------------- */
+if (window.Chart) {
+  Chart.defaults.font.family = '"Segoe UI",Roboto,Arial,sans-serif';
+  Chart.defaults.color = '#555';
+  Chart.defaults.borderColor = '#eeeae4';
+  Chart.defaults.plugins.tooltip.backgroundColor = '#191919';
+}
+const rotulos = { id: 'rotulos', afterDatasetsDraw(c) {
+  const ctx = c.ctx, ds = c.data.datasets[0], y = c.options.indexAxis === 'y';
+  ctx.save(); ctx.font = '600 12px "Segoe UI"'; ctx.fillStyle = '#444';
+  ctx.textAlign = y ? 'left' : 'center'; ctx.textBaseline = y ? 'middle' : 'bottom';
+  c.getDatasetMeta(0).data.forEach((el, i) => { if (ds.data[i]) ctx.fillText(ds.data[i], el.x + (y ? 6 : 0), el.y - (y ? 0 : 4)); });
+  ctx.restore();
+} };
+function grafico(id, cfg) { const el = document.getElementById(id); if (el && window.Chart) charts[id] = new Chart(el, Object.assign(cfg, { plugins: [rotulos] })); }
+const corta = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const hover = (e, el) => e.native.target.style.cursor = el.length ? 'pointer' : 'default';
+
+/* ---------------- tabela de ranking (Transportadoras e SKUs) ---------------- */
+function tabelaRanking(cfg) {
+  if (!cfg.grupos.length) return VAZIO;
+  return `<div class="card tab"><table><thead><tr>${cfg.cab.map(c => `<th>${c}</th>`).join('')}<th>Qtd</th><th>Comparativo</th>
+    ${cfg.chips.map(c => `<th>${c.titulo}</th>`).join('')}<th>Comentários & Ocorrências</th></tr></thead><tbody>
+    ${cfg.grupos.map(g => {
+      const id = cfg.aba + '|' + g.key, f = st.filtro[id];
+      const coms = f ? g.rows.filter(r => cfg.chips[f.c].fn(r) === f.v) : g.rows;
+      return `<tr data-k="${esc(g.key)}">${cfg.cels(g).map(c => `<td>${c}</td>`).join('')}
+        <td><span class="qtd">${g.n}</span></td>
+        <td class="comp">${celComp(g.n, cfg.temComp ? (cfg.mapAnt[g.key] || 0) : null)}</td>
+        ${cfg.chips.map((c, ci) => `<td><div class="chips">${agrupar(g.rows, c.fn).map(x =>
+          `<span class="chip ${f && f.c === ci && f.v === x.key ? 'on' : ''}" data-f="${esc(id)}" data-c="${ci}" data-v="${esc(x.key)}" title="Filtrar comentários por ${esc(x.key)}">${esc(x.key)}: <b>${x.n}</b></span>`).join('')}</div></td>`).join('')}
+        <td><div class="coms">${f ? `<span class="filtrado" data-limpaf="${esc(id)}">Filtrado por: ${esc(f.v)} ✕</span>` : ''}${listaComentarios(coms, id)}</div></td>
+      </tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+function celComp(n, ant) {
+  if (ant == null) return '-';
+  const d = n - ant;
+  return `<span class="dl ${!d ? 'igual' : d > 0 ? 'ruim' : 'bom'}">${d > 0 ? '▲ +' + d : d < 0 ? '▼ ' + d : '='}</span> <span class="mut">antes ${ant}</span>`;
+}
+/* comentários iguais viram uma linha só; ao clicar, abre a lista de pedidos. Sem comentário vai para o fim. */
+function listaComentarios(rows, id) {
+  const grupos = agrupar(rows, r => norm(r.comentario) || '§' + r.motivo).sort((a, b) => (a.key[0] === '§') - (b.key[0] === '§'));
+  return grupos.map(g => {
+    const k = id + '|' + g.key, ab = st.comAberto.has(k), r0 = g.rows[0];
+    const texto = r0.comentario ? esc(r0.comentario) : `<i class="mut">${esc(r0.motivo)} (sem comentário)</i>`;
+    return `<div class="com ${ab ? 'ab' : ''}">
+      <div class="com-linha" data-com="${esc(k)}" title="Clique para ver os pedidos"><span class="ic">💬</span><span class="tx">${texto}</span>
+        ${g.n > 1 ? `<span class="nx">${g.n}</span>` : ''}<span class="seta">${ab ? '▾' : '▸'}</span></div>
+      ${ab ? `<div class="peds">${g.rows.map(r => `<div>${celPedido(r)}<span class="mut">${esc(r.dataAZ)}</span>${celCliente(r)}</div>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+function mapaAnt(pc, o, fn) { const m = {}; if (pc) agrupar(linhas(pc, o), fn).forEach(g => m[g.key] = g.n); return m; }
+function irPara(k) {
+  const tr = [...document.querySelectorAll('#conteudo tbody tr')].find(t => t.dataset.k === k);
+  if (tr) { tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); tr.classList.add('destaque'); setTimeout(() => tr.classList.remove('destaque'), 1600); }
+}
+
+/* ====================== TRANSPORTADORAS ====================== */
+function renderTr(p, pc) {
+  const o = { busca: st.busca.tr }, fn = r => r.transportadora;
+  const grupos = agrupar(linhas(p, o), fn), ant = mapaAnt(pc, o, fn);
+  $('#conteudo').innerHTML =
+    `<div class="card card-graf"><div class="graf" style="height:320px"><canvas id="g1"></canvas></div></div>` +
+    barraBusca('tr', 'Pesquisar transportadora, SKU, produto, motivo, comentário...', '', `${grupos.length} transportadoras`) +
+    tabelaRanking({ aba: 'tr', grupos, mapAnt: ant, temComp: !!pc, cab: ['Transportadora'], cels: g => [`<span class="nome">${esc(g.key)}</span>`],
+      chips: [{ titulo: 'Ranking dos Motivos', fn: r => r.motivo }] });
+  grafico('g1', { type: 'bar',
+    data: { labels: grupos.map(g => g.key), datasets: [{ label: 'A-Zs', data: grupos.map(g => g.n), backgroundColor: LARANJA, borderRadius: 4, maxBarThickness: 190 }] },
+    options: { maintainAspectRatio: false, layout: { padding: { top: 20 } }, onHover: hover, onClick: (e, el) => el.length && irPara(grupos[el[0].index].key),
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } } });
+}
+
+/* ====================== PRODUTOS / SKUs ====================== */
+function renderSku(p, pc) {
+  const o = { busca: st.busca.sku, marca: st.marca }, fn = r => r.sku;
+  const grupos = agrupar(linhas(p, o), fn), ant = mapaAnt(pc, o, fn), top = grupos.slice(0, 15);
+  const marcas = [...new Set(st.rows.map(r => r.marca))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  $('#conteudo').innerHTML =
+    `<div class="card card-graf"><h3>Top SKUs & Produtos Amazon</h3><div class="graf" style="height:${Math.max(160, top.length * 26 + 40)}px"><canvas id="g1"></canvas></div></div>` +
+    barraBusca('sku', 'Pesquisar SKU, produto, comentário, motivo...',
+      `<select id="fMarca"><option value="">Todas as marcas</option>${marcas.map(m => `<option ${m === st.marca ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`, `${grupos.length} SKUs`) +
+    tabelaRanking({ aba: 'sku', grupos, mapAnt: ant, temComp: !!pc, cab: ['SKU', 'Marca', 'Produto'], chips: [],
+      cels: g => [`<b class="nq">${esc(g.key)}</b>`, `<span class="marca">${esc(g.rows[0].marca)}</span>`, `<div class="prod">${esc(produtoDe(g.rows))}</div>`] });
+  grafico('g1', { type: 'bar',
+    data: { labels: top.map(g => corta(g.key + ' - ' + produtoDe(g.rows), 42)), datasets: [{ label: 'A-Zs', data: top.map(g => g.n), backgroundColor: LARANJA, borderRadius: 4, barPercentage: .8 }] },
+    options: { indexAxis: 'y', maintainAspectRatio: false, layout: { padding: { right: 24 } }, onHover: hover, onClick: (e, el) => el.length && irPara(top[el[0].index].key),
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => top[it[0].dataIndex].key + ' - ' + produtoDe(top[it[0].dataIndex].rows) } } } } });
+}
+
+/* ---------------- eventos ---------------- */
+function abrirModal() { $('#modalChave').classList.add('aberto'); setTimeout(() => $('#inChave').focus(), 50); }
+document.addEventListener('click', e => {
+  const t = e.target;
+  const m = t.closest('[data-modo]'); if (m) { st.modo = m.dataset.modo; render(); return; }
+  const a = t.closest('[data-aba]'); if (a) { st.aba = a.dataset.aba; render(); return; }
+  const nf = t.closest('[data-nf]');
+  if (nf) { navigator.clipboard.writeText(nf.dataset.nf).then(() => toast('NF ' + nf.dataset.nf + ' copiada!'), () => toast('Não foi possível copiar a NF.', true)); return; }
+  const ch = t.closest('.chip[data-f]');
+  if (ch) { const f = st.filtro[ch.dataset.f], c = +ch.dataset.c, v = ch.dataset.v; st.filtro[ch.dataset.f] = f && f.c === c && f.v === v ? null : { c, v }; manterRolagem(); return; }
+  const lf = t.closest('[data-limpaf]'); if (lf) { st.filtro[lf.dataset.limpaf] = null; manterRolagem(); return; }
+  if (t.closest('a')) return;
+  const cm = t.closest('[data-com]');
+  if (cm) {
+    const k = cm.dataset.com, topo = cm.closest('.coms').scrollTop, linha = cm.closest('tr').dataset.k;
+    st.comAberto.has(k) ? st.comAberto.delete(k) : st.comAberto.add(k);
+    manterRolagem();
+    const tr = [...document.querySelectorAll('#conteudo tbody tr')].find(x => x.dataset.k === linha);
+    if (tr) tr.querySelector('.coms').scrollTop = topo;
+    return;
+  }
+  if (t.id === 'modalChave') $('#modalChave').classList.remove('aberto');
+});
+function manterRolagem() { const y = window.scrollY; render(); window.scrollTo(0, y); }
+let tb;
+document.addEventListener('input', e => {
+  const b = e.target.closest('[data-busca]'); if (!b) return;
+  st.busca[b.dataset.busca] = b.value; clearTimeout(tb);
+  tb = setTimeout(() => { const pos = b.selectionStart; render(); const n = document.querySelector(`[data-busca="${b.dataset.busca}"]`); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250);
+});
+document.addEventListener('change', e => { if (e.target.id === 'fMarca') { st.marca = e.target.value; render(); } });
+$('#periodo').addEventListener('change', e => { st.periodo = e.target.value; render(); });
+$('#comp').addEventListener('change', e => { st.comp = e.target.value; render(); });
+['de', 'ate', 'cde', 'cate'].forEach(id => $('#' + id).addEventListener('change', e => { st[id] = e.target.value; render(); }));
+$('#btnAtualizar').addEventListener('click', carregar);
+$('#btnChave').addEventListener('click', () => { $('#inChave').value = chave(); abrirModal(); });
+$('#salvarChave').addEventListener('click', () => { localStorage.setItem('sanbox_api_key', $('#inChave').value.trim()); $('#modalChave').classList.remove('aberto'); carregar(); });
+$('#inChave').addEventListener('keydown', e => { if (e.key === 'Enter') $('#salvarChave').click(); });
+
+render();
+carregar();
+</script>
+</body>
+</html>
