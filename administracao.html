@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Administração · Sanbox</title>
+<link rel="icon" href="assets/logo-sanbox.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&display=swap">
+<style>
+  :root{color-scheme:dark;--laranja:#ff7123;--laranja-claro:#ff8d4d;--fundo:#121317;--painel:#1e2025;--texto:#f6f6f7;--sub:#b4b7bf;--linha:#34373f;--campo:#15161a;--erro:#ff9d9d;--ok:#6fdc9a}
+  *{box-sizing:border-box;margin:0;padding:0;min-width:0}
+  [hidden]{display:none!important}
+  body{min-height:100vh;background:var(--fundo);color:var(--texto);font:17px/1.5 Hind,"Segoe UI",Arial,sans-serif}
+  .meio{width:100%;max-width:960px;margin:0 auto;padding-inline:clamp(16px,4vw,40px)}
+  header{border-bottom:1px solid var(--linha)}
+  header .meio{display:flex;align-items:center;gap:20px;padding-block:16px}
+  header img{width:104px;height:auto;display:block}
+  h1{flex:1;min-width:max-content;font-size:24px;line-height:1.2}
+  a{color:var(--sub)}
+  main{padding-block:32px 60px}
+  h2{font-size:22px;line-height:1.25}
+  .dica{color:var(--sub);margin-top:4px;max-width:62ch}
+  label{display:block;font-weight:600;font-size:15px;margin-bottom:5px}
+  input,select{width:100%;height:48px;padding:0 13px;border:1px solid #4a4e57;border-radius:6px;background:var(--campo);color:var(--texto);font:inherit}
+  input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--laranja);outline-offset:2px}
+  button{height:48px;padding:0 20px;border:0;border-radius:6px;background:var(--laranja);color:#1a0b03;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+  button:hover{background:var(--laranja-claro)}
+  button:disabled{opacity:.6;cursor:wait}
+  .leve{background:transparent;color:var(--texto);border:1px solid #4a4e57;font-weight:600}
+  .leve:hover{background:#2a2d34}
+  .entrada{width:min(100%,400px);margin:5vh auto 0;display:grid;gap:18px}
+  .entrada>button{width:100%}
+  .aviso{min-height:1.5em;color:var(--erro)}
+  .aviso.ok{color:var(--ok)}
+  .pagina{margin-top:18px;padding:20px;background:var(--painel);border:1px solid var(--linha);border-radius:8px}
+  .topo{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin-bottom:16px}
+  .topo h3{font-size:20px;line-height:1.25}
+  .topo span{color:var(--sub);font-size:15px}
+  .topo .estado{margin-left:auto}
+  .campos{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:14px;align-items:end}
+  .senha{position:relative}
+  .senha input{padding-right:92px}
+  .senha button{position:absolute;right:5px;bottom:5px;height:38px;padding:0 12px;background:transparent;color:var(--sub);font-weight:600;font-size:15px}
+  .senha button:hover{color:var(--texto)}
+  .pagina .aviso{margin-top:8px;font-size:16px}
+  .admin{margin-top:44px;padding-top:28px;border-top:1px solid var(--linha)}
+  .admin .campos{grid-template-columns:1fr 1fr auto;margin-top:18px}
+  @media (max-width:760px){.campos,.admin .campos{grid-template-columns:minmax(0,1fr)}.topo .estado{margin-left:0;width:100%}header .meio{flex-wrap:wrap;gap:12px 18px}}
+</style>
+</head>
+<body>
+<header><div class="meio">
+  <img src="assets/logo-sanbox.svg" alt="Sanbox">
+  <h1>Administração</h1>
+  <a href="index.html">Voltar ao início</a>
+  <button class="leve" id="sair" hidden>Sair</button>
+</div></header>
+
+<main class="meio">
+  <p id="carregando" class="dica">Carregando...</p>
+
+  <form id="fEntrar" class="entrada" hidden>
+    <div><h2>Entrar na Administração</h2><p class="dica">Digite a senha de administrador.</p></div>
+    <div class="senha"><label for="eSenha">Senha de administrador</label><input id="eSenha" type="password" autocomplete="current-password" required><button type="button" data-ver="eSenha">Mostrar</button></div>
+    <button>Entrar</button><p class="aviso" role="alert"></p>
+  </form>
+
+  <form id="fCriar" class="entrada" hidden>
+    <div><h2>Crie a senha de administrador</h2><p class="dica">O código de primeiro acesso está na planilha “Acessos Painel Sanbox”, no seu Google Drive, na linha “admin”.</p></div>
+    <div><label for="cCodigo">Código de primeiro acesso</label><input id="cCodigo" autocomplete="off" required></div>
+    <div class="senha"><label for="cSenha">Nova senha (mínimo de 8 caracteres)</label><input id="cSenha" type="password" minlength="8" autocomplete="new-password" required><button type="button" data-ver="cSenha">Mostrar</button></div>
+    <div><label for="cDe">Repita a senha</label><input id="cDe" type="password" autocomplete="new-password" required></div>
+    <button>Criar senha</button><p class="aviso" role="alert"></p>
+  </form>
+
+  <section id="painel" hidden>
+    <h2>Senhas das páginas</h2>
+    <p class="dica">Ao trocar uma senha, a antiga para de funcionar em até 1 minuto. A validade é o tempo até a página pedir a senha de novo no mesmo navegador.</p>
+    <div id="lista"></div>
+    <form id="fTrocar" class="admin">
+      <h2>Senha de administrador</h2>
+      <p class="dica">É a senha usada para entrar aqui. Não a compartilhe com a equipe.</p>
+      <div class="campos">
+        <div><label for="tAtual">Senha atual</label><input id="tAtual" type="password" autocomplete="current-password" required></div>
+        <div class="senha"><label for="tNova">Nova senha (mínimo de 8)</label><input id="tNova" type="password" minlength="8" autocomplete="new-password" required><button type="button" data-ver="tNova">Mostrar</button></div>
+        <button>Trocar senha</button>
+      </div>
+      <p class="aviso" role="status"></p>
+    </form>
+  </section>
+</main>
+
+<script>
+/* Mesmo App da Web da Reputação: é ele que guarda e confere as senhas. */
+const API = 'https://script.google.com/macros/s/AKfycbzzqkmmDEavsWNNl3_qdHsNSbb622F2_kds_uQL1hEdo_HLYrxVHU2DrBsmSv6PtFyX/exec';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let token = sessionStorage.getItem('sanbox_admin') || '';
+
+async function api(action, dados) {
+  let j;
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token }, dados)) });
+    j = await r.json();
+  } catch (e) { throw new Error('Sem conexão com o servidor. Tente de novo.'); }
+  if (!j.ok) {
+    if (j.codigo === 'sessao') { guardar(''); mostrar('#fEntrar'); avisar($('#fEntrar'), j.error); }
+    throw new Error(j.error || 'Erro desconhecido');
+  }
+  return j;
+}
+function guardar(t) { token = t; t ? sessionStorage.setItem('sanbox_admin', t) : sessionStorage.removeItem('sanbox_admin'); }
+function mostrar(qual) {
+  ['#carregando', '#fEntrar', '#fCriar', '#painel'].forEach(s => $(s).hidden = s !== qual);
+  $('#sair').hidden = qual !== '#painel';
+  const i = $(qual).querySelector('input'); if (i && qual !== '#painel') i.focus();
+}
+function avisar(el, msg, ok) { const a = el.querySelector('.aviso'); a.textContent = msg || ''; a.classList.toggle('ok', !!ok); }
+/* envia um formulário mostrando o andamento no próprio botão */
+function aoEnviar(form, texto, fn) {
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const b = form.querySelector('button:not([type=button])'), antes = b.textContent;
+    b.disabled = true; b.textContent = texto; avisar(form, '');
+    try { await fn(); } catch (e) { avisar(form, e.message); }
+    finally { b.disabled = false; b.textContent = antes; }
+  });
+}
+
+const rotuloHoras = h => h === 168 ? '7 dias' : h === 1 ? '1 hora' : h + ' horas';
+async function abrirPainel() {
+  const j = await api('adminListar');
+  $('#lista').innerHTML = j.paginas.map(p => `
+    <form class="pagina" data-id="${esc(p.id)}">
+      <div class="topo"><h3>${esc(p.nome)}</h3><span>${esc(p.categoria)}</span><span class="estado">${p.cadastrada ? 'Senha alterada ' + esc(p.alteradaEm) : 'Ainda usa a senha antiga'}</span></div>
+      <div class="campos">
+        <div class="senha"><label for="s_${esc(p.id)}">Nova senha (mínimo de ${j.minimo})</label><input id="s_${esc(p.id)}" type="password" minlength="${j.minimo}" autocomplete="new-password" placeholder="Em branco, mantém a atual"><button type="button" data-ver="s_${esc(p.id)}">Mostrar</button></div>
+        <div><label for="h_${esc(p.id)}">Pedir de novo após</label><select id="h_${esc(p.id)}">${j.opcoes.map(h => `<option value="${h}"${h === p.horas ? ' selected' : ''}>${rotuloHoras(h)}</option>`).join('')}</select></div>
+        <button>Salvar</button>
+      </div>
+      <p class="aviso" role="status"></p>
+    </form>`).join('');
+  document.querySelectorAll('.pagina').forEach(f => aoEnviar(f, 'Salvando...', async () => {
+    const senha = f.querySelector('input').value;
+    await api('adminSalvar', { pagina: f.dataset.id, senha, horas: Number(f.querySelector('select').value) });
+    f.querySelector('input').value = '';
+    if (senha) f.querySelector('.estado').textContent = 'Senha alterada agora';
+    avisar(f, senha ? 'Senha nova salva. Avise quem usa esta página.' : 'Validade salva.', true);
+  }));
+  mostrar('#painel');
+}
+
+aoEnviar($('#fEntrar'), 'Entrando...', async () => {
+  guardar((await api('adminEntrar', { senha: $('#eSenha').value })).token); $('#eSenha').value = ''; await abrirPainel();
+});
+aoEnviar($('#fCriar'), 'Criando...', async () => {
+  if ($('#cSenha').value !== $('#cDe').value) throw new Error('As duas senhas não são iguais.');
+  guardar((await api('adminCriar', { codigo: $('#cCodigo').value, senha: $('#cSenha').value })).token); $('#fCriar').reset(); await abrirPainel();
+});
+aoEnviar($('#fTrocar'), 'Trocando...', async () => {
+  guardar((await api('adminTrocar', { atual: $('#tAtual').value, senha: $('#tNova').value })).token);
+  $('#fTrocar').reset(); avisar($('#fTrocar'), 'Senha de administrador trocada.', true);
+});
+$('#sair').addEventListener('click', async () => { try { await api('adminSair'); } catch (e) {} guardar(''); mostrar('#fEntrar'); });
+document.addEventListener('click', e => {
+  const id = e.target.dataset && e.target.dataset.ver; if (!id) return;
+  const i = document.getElementById(id), ver = i.type === 'password';
+  i.type = ver ? 'text' : 'password'; e.target.textContent = ver ? 'Ocultar' : 'Mostrar';
+});
+
+(async () => {
+  try {
+    if (token) { await abrirPainel(); return; }
+    mostrar((await api('adminStatus')).configurado ? '#fEntrar' : '#fCriar');
+  } catch (e) { if (!token && !$('#fEntrar').hidden) return; $('#carregando').textContent = e.message; }
+})();
+</script>
+</body>
+</html>

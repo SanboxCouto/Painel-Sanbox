@@ -1,4 +1,4 @@
-aa<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -115,6 +115,7 @@ aa<!DOCTYPE html>
   .spin{width:34px;height:34px;border:4px solid #dbe4f5;border-top-color:var(--azul);border-radius:50%;margin:0 auto 12px;animation:gira 1s linear infinite}
   @keyframes gira{to{transform:rotate(360deg)}}
 </style>
+<script src="assets/acesso.js"></script>
 </head>
 <body>
 
@@ -129,7 +130,6 @@ aa<!DOCTYPE html>
     <div class="acoes-topo">
       <span class="atualizado" id="atualizado"></span>
       <button class="btn btn-claro" id="btnAtualizar" title="Recarregar dados da planilha">⟳ Atualizar</button>
-      <button class="btn btn-claro" id="btnChave" title="Alterar chave de acesso">🔑</button>
     </div>
   </div>
   <nav class="abas" id="abas"></nav>
@@ -189,15 +189,6 @@ aa<!DOCTYPE html>
   </div>
 </div>
 
-<!-- modal Chave -->
-<div class="fundo" id="modalChave">
-  <div class="modal">
-    <div class="modal-topo"><h3>Chave de acesso</h3><p>Informe a chave definida no Apps Script (API_KEY). Ela fica salva só neste navegador.</p></div>
-    <div class="modal-corpo"><div class="campo"><label for="inChave">Chave</label><input id="inChave" type="password" autocomplete="off"></div></div>
-    <div class="modal-rodape"><button class="btn btn-azul" id="salvarChave">Salvar e carregar</button></div>
-  </div>
-</div>
-
 <div id="toast"></div>
 
 <script>
@@ -225,7 +216,6 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const abrir = url => window.open(url, '_blank', 'noopener');
 const pedidoLimpo = p => String(p).replace(/^#/, '').trim();
-const chave = () => localStorage.getItem('sanbox_api_key') || '';
 
 function toast(msg, erro) {
   const t = $('#toast'); t.textContent = msg; t.className = (erro ? 'erro ' : '') + 'mostrar';
@@ -275,13 +265,15 @@ const linkAmzPedido = p => `https://sellercentral.amazon.com/orders-v3/order/${e
 
 /* ---------------- API ---------------- */
 async function api(payload) {
+  if (!Acesso.senha()) { Acesso.pedir('A senha venceu. Digite de novo.'); throw new Error('A senha venceu.'); }
   if (!API_URL || API_URL.indexOf('COLE_AQUI') === 0) throw new Error('Configure a constante API_URL no arquivo reembolsos-parciais.html.');
   const res = await fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita preflight CORS no Apps Script
-    body: JSON.stringify(Object.assign({ key: chave() }, payload))
+    body: JSON.stringify(Object.assign({ key: Acesso.senha() }, payload))
   });
   const j = await res.json();
+  Acesso.recusou(j);
   if (!j.ok) throw new Error(j.error || 'Erro desconhecido');
   return j;
 }
@@ -303,7 +295,7 @@ function lerLocal() {
 
 /* force = true ignora o cache do Apps Script (botão Atualizar) */
 async function carregar(force) {
-  if (!chave()) { abrirModal('#modalChave'); return; }
+  if (!Acesso.senha()) { Acesso.pedir(); return; }
   $('#btnAtualizar').disabled = true;
   const temDados = st.dados.length > 0;
   if (!temDados) $('#tabela').innerHTML = '<div class="carregando"><div class="spin"></div>Carregando dados da planilha...</div>';
@@ -322,7 +314,6 @@ async function carregar(force) {
     } else {
       $('#tabela').innerHTML = `<div class="vazio">⚠️ ${esc(e.message)}</div>`;
     }
-    if (/chave/i.test(e.message)) abrirModal('#modalChave');
   } finally {
     $('#btnAtualizar').disabled = false;
   }
@@ -537,18 +528,15 @@ $('#fPct').addEventListener('change', e => { st.fPct = e.target.value; render();
 $('#fTag').addEventListener('change', e => { st.fTag = e.target.value; render(); });
 $('#limpar').addEventListener('click', () => { st.busca = st.fProblema = st.fPct = st.fTag = ''; $('#busca').value = ''; render(); });
 $('#btnAtualizar').addEventListener('click', () => carregar(true)); // lê a planilha de novo, sem cache
-$('#btnChave').addEventListener('click', () => { $('#inChave').value = chave(); abrirModal('#modalChave'); });
-$('#salvarChave').addEventListener('click', () => {
-  localStorage.setItem('sanbox_api_key', $('#inChave').value.trim());
-  fecharModal('#modalChave'); carregar();
-});
-$('#inChave').addEventListener('keydown', e => { if (e.key === 'Enter') $('#salvarChave').click(); });
 $('#mvObs').addEventListener('input', atualizarSugestao);
 $('#mvTag').addEventListener('input', atualizarSugestao);
 $('#mvConfirmar').addEventListener('click', confirmarVerificacao);
 
 // Abre na hora com os últimos dados salvos neste navegador e atualiza em segundo plano.
-if (lerLocal()) {
+Acesso.iniciar({ pagina: 'reembolsos', nome: 'Reembolsos Parciais', api: API_URL, entrou: carregar,
+  limpar: () => localStorage.removeItem(CACHE_LOCAL),            // sem senha, nao deixa dados salvos
+  ocupado: () => !!document.querySelector('.fundo.aberto') });   // nao recarrega no meio de uma verificacao
+if (Acesso.senha() && lerLocal()) {
   render();
   if (st.atualizadoEm) $('#atualizado').textContent = 'Dados de ' + horaDe(st.atualizadoEm);
 } else {

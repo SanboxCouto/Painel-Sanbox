@@ -111,14 +111,6 @@
   .lula{text-decoration:none;margin-left:4px}
 
   /* modal / toast / carregando */
-  .fundo{position:fixed;inset:0;background:rgba(20,20,20,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
-  .fundo.aberto{display:flex}
-  .modal{background:#fff;border-radius:16px;width:100%;max-width:460px;overflow:hidden}
-  .modal-topo{padding:16px 20px;background:var(--preto);color:#fff;border-bottom:3px solid var(--laranja)}
-  .modal-topo p{font-size:13px;color:#ccc;margin-top:4px}
-  .modal-corpo{padding:18px 20px}
-  .modal-corpo input{width:100%;padding:10px 12px;border:1px solid var(--borda);border-radius:10px;font-size:14px}
-  .modal-rodape{padding:12px 20px;display:flex;justify-content:flex-end;background:#fbfaf7;border-top:1px solid var(--borda)}
   .btn{border:0;background:var(--laranja);color:#fff;font-weight:700;padding:9px 16px;border-radius:10px;cursor:pointer}
   #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--preto);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;transition:.3s;z-index:200}
   #toast.mostrar{transform:translateX(-50%) translateY(0)}
@@ -127,6 +119,7 @@
   .spin{width:30px;height:30px;border:4px solid #f3e3cc;border-top-color:var(--laranja);border-radius:50%;margin:0 auto 10px;animation:gira 1s linear infinite}
   @keyframes gira{to{transform:rotate(360deg)}}
 </style>
+<script src="assets/acesso.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -157,7 +150,6 @@
       </div>
       <button class="icone" id="btnCsv" title="Baixar relatório CSV da aba atual (com os filtros aplicados)">⬇ CSV</button>
       <button class="icone" id="btnAtualizar" title="Recarregar dados">⟳</button>
-      <button class="icone" id="btnChave" title="Chave de acesso">🔑</button>
     </div>
   </div>
   <div class="aviso" id="aviso"></div>
@@ -174,13 +166,6 @@
   <div id="conteudo"></div>
 </div>
 
-<div class="fundo" id="modalChave">
-  <div class="modal">
-    <div class="modal-topo"><h3>Chave de acesso</h3><p>Informe a chave definida nos Apps Scripts (API_KEY). Fica salva só neste navegador.</p></div>
-    <div class="modal-corpo"><input id="inChave" type="password" autocomplete="off"></div>
-    <div class="modal-rodape"><button class="btn" id="salvarChave">Salvar e carregar</button></div>
-  </div>
-</div>
 <div id="toast"></div>
 
 <script>
@@ -207,7 +192,6 @@ let corMotivo = {};
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const chave = () => localStorage.getItem('sanbox_api_key') || '';
 const configurado = u => u && u.indexOf('COLE_AQUI') !== 0;
 const pct = (a, b) => b ? a / b * 100 : 0;
 const fPct = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
@@ -309,14 +293,15 @@ const produtoDe = rows => (agrupar(rows, r => r.produto)[0] || {}).key || '';
 
 /* ---------------- API ---------------- */
 async function api(url, payload) {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: chave() }, payload)) });
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: Acesso.senha() }, payload)) });
   const j = await res.json();
+  if (url === API_REPUTACAO) Acesso.recusou(j);
   if (!j.ok) throw new Error(j.error || 'Erro desconhecido');
   return j;
 }
 async function carregar() {
   if (!configurado(API_REPUTACAO)) { usarDemo(); return; }
-  if (!chave()) { abrirModal(); return; }
+  if (!Acesso.senha()) { Acesso.pedir(); return; }
   $('#btnAtualizar').disabled = true;
   try {
     const [rep, octa] = await Promise.all([
@@ -330,7 +315,6 @@ async function carregar() {
     render();
   } catch (e) {
     $('#kpis').innerHTML = `<div class="carregando">⚠️ ${esc(e.message)}</div>`;
-    if (/chave/i.test(e.message)) abrirModal();
   } finally { $('#btnAtualizar').disabled = false; }
 }
 function indexarTickets(lista) {
@@ -632,7 +616,6 @@ function renderPed(p) {
 }
 
 /* ---------------- eventos ---------------- */
-function abrirModal() { $('#modalChave').classList.add('aberto'); setTimeout(() => $('#inChave').focus(), 50); }
 document.addEventListener('click', e => {
   const t = e.target;
   const m = t.closest('[data-modo]'); if (m) { st.modo = m.dataset.modo; render(); return; }
@@ -650,7 +633,6 @@ document.addEventListener('click', e => {
     if (tr && tr.querySelector('.coms')) tr.querySelector('.coms').scrollTop = topo;
     return;
   }
-  if (t.id === 'modalChave') $('#modalChave').classList.remove('aberto');
 });
 let tb;
 document.addEventListener('input', e => {
@@ -664,9 +646,6 @@ $('#comp').addEventListener('change', e => { st.comp = e.target.value; render();
 ['de', 'ate', 'cde', 'cate'].forEach(id => $('#' + id).addEventListener('change', e => { st[id] = e.target.value; render(); }));
 $('#btnAtualizar').addEventListener('click', carregar);
 $('#btnCsv').addEventListener('click', baixarCsv);
-$('#btnChave').addEventListener('click', () => { $('#inChave').value = chave(); abrirModal(); });
-$('#salvarChave').addEventListener('click', () => { localStorage.setItem('sanbox_api_key', $('#inChave').value.trim()); $('#modalChave').classList.remove('aberto'); carregar(); });
-$('#inChave').addEventListener('keydown', e => { if (e.key === 'Enter') $('#salvarChave').click(); });
 
 /* ---------------- dados de demonstração (fictícios) ---------------- */
 function usarDemo() {
@@ -694,6 +673,7 @@ function usarDemo() {
   render();
 }
 
+Acesso.iniciar({ pagina: 'ml', nome: 'Reclamações Mercado Livre', api: API_REPUTACAO, entrou: carregar });
 carregar();
 </script>
 </body>
