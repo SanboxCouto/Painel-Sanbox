@@ -254,6 +254,11 @@ function lerTicket(txt) {
   const m = String(txt || '').match(/^\s*(.*?\d{1,2}\/\d{1,2}\/\d{2,4})\s*\(([^)]+)\)\s*(?:-\s*(.*))?$/);
   return m ? { quando: m[1].trim(), situacao: m[2].trim(), lista: (m[3] || '').trim() } : { quando: String(txt || '').trim(), situacao: '', lista: '' };
 }
+/* Coluna Reembolso (R$): a pesquisa aceita 1.689,90 · 1689,90 · 1689.90 · 1689 */
+function textoValor(s) {
+  const v = String(s || '').replace(/[^\d.,]/g, ''), semMilhar = v.replace(/\./g, '');
+  return [v, semMilhar, semMilhar.replace(',', '.')].join(' ');
+}
 function prepararLinhas(brutas) {
   const rows = brutas.map(b => Object.assign({}, b, {
     dAZ: parseData(b.dataAZ), sku: String(b.sku || '').trim() || 'Sem SKU',
@@ -267,6 +272,7 @@ function prepararLinhas(brutas) {
   rows.forEach(r => {
     r.valido = norm(r.tempo) === 'valido';
     r.afeta = ehImpacto(r);
+    r._v = textoValor(r.reembolso);
     r._b = norm([r.pedido, r.comprador, r.nf, r.idTicket, r.sku, r.produto, r.marca, r.motivo, r.comentario, r.anotacao, r.impacto, r.valor, r.transportadora, r.uf, r.dataAZ, r.dataSolicitacao, r.tickets].join(' '));
   });
   return rows.sort((a, b) => (b.dAZ || 0) - (a.dAZ || 0) || b.linha - a.linha);
@@ -298,7 +304,7 @@ function linhas(p, o) {
   o = o || {};
   const termos = o.busca ? norm(o.busca).split(' ') : [];
   return st.rows.filter(r => dentro(r, p) && (st.modo === 'todos' || r.afeta)
-    && (!o.marca || r.marca === o.marca) && termos.every(t => r._b.includes(t)));
+    && (!o.marca || r.marca === o.marca) && termos.every(t => r._b.includes(t) || (o.valor && r._v.includes(t.replace(/^r\$/, '')))));
 }
 function agrupar(rows, fn) {
   const m = new Map();
@@ -417,9 +423,9 @@ function renderLista(p) {
 
 /* ====================== FINANCEIRO ====================== */
 function renderFin(p) {
-  const rows = linhas(p, { busca: st.busca.fin });
-  $('#conteudo').innerHTML = barraBusca('fin', 'Pesquisar pedido, comprador, situação do valor, motivo...', '', qtdAZ(rows.length)) +
-    tabela(rows, [['Pedido', celPedido, 'nq'], ['Comprador', celCliente], ['Data do A-Z', r => dataOuNada(r.dataAZ), 'nq'], ['Situação do Valor', tagValor], ['Motivo', r => esc(r.motivo)]]);
+  const rows = linhas(p, { busca: st.busca.fin, valor: true });
+  $('#conteudo').innerHTML = barraBusca('fin', 'Pesquisar pedido, comprador, valor, situação do valor, motivo...', '', qtdAZ(rows.length)) +
+    tabela(rows, [['Pedido', celPedido, 'nq'], ['Comprador', celCliente], ['Data do A-Z', r => dataOuNada(r.dataAZ), 'nq'], ['Valor', r => r.reembolso ? `<b>${esc(r.reembolso)}</b>` : TRACO, 'nq'], ['Situação do Valor', tagValor], ['Motivo', r => esc(r.motivo)]]);
 }
 
 /* ====================== ORGANIZACIONAL ====================== */
